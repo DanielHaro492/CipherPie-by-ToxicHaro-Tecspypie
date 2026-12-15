@@ -1,0 +1,822 @@
+==============================================================================
+  CipherPie — full source code
+  Private end-to-end encrypted chat + video calling
+  by ToxicHaro & Tecspypie
+  Live: https://cipherpie.ample.run
+  Repo: https://github.com/TecSpyPie/CipherPie-by-ToxicHaro-Tecspypie
+  2026-12-15
+==============================================================================
+
+
+##############################################################################
+### FILE: README.md   (68 lines)
+##############################################################################
+
+# CipherPie 🥧🔒
+
+Private, **end-to-end encrypted** chat and video calling for you and a friend.
+No accounts, no phone numbers, no servers that can read your messages.
+
+**Live:** https://cipherpie.ample.run
+
+*by ToxicHaro & Tecspypie*
+
+---
+
+## What it does
+
+- **Encrypted text chat** — messages are encrypted in your browser with AES-256-GCM,
+  using a key derived from a shared passphrase (200,000-round PBKDF2). The server
+  only ever relays scrambled text and never holds the key.
+- **Video & voice calls** — peer-to-peer over WebRTC, always encrypted end-to-end
+  (DTLS-SRTP). Call setup is itself encrypted with the same shared key.
+- **Password protected** — you and your friend agree one room name and one secret
+  passphrase. Without both, nobody can join or read anything.
+- **Installs on any device** — it's a PWA, so it adds to the home screen on
+  Windows, Android and iPhone from the browser (no app store needed).
+
+## How to use
+
+1. Both people open the site.
+2. Agree **one room name** and **one passphrase** out loud or in person.
+3. Each enter your name + the same room + the same passphrase → **Enter private chat**.
+4. Use the 🎥 / 📞 buttons in the header to start a video or voice call.
+
+> Share the room name and passphrase in person or by voice — never type them
+> anywhere else. The passphrase is the key.
+
+## How it works
+
+```
+Browser A  ⇄  relay server (blind)  ⇄  Browser B
+   │            only sees ciphertext          │
+   └──────── WebRTC media, P2P + encrypted ────┘
+```
+
+- `server.py` — a small [aiohttp](https://docs.aiohttp.org) relay. It rooms people
+  by code and forwards messages between them without ever decrypting them. It also
+  relays WebRTC call-setup messages and serves the web app.
+- `static/` — the web app: encryption, chat UI, and calling all run in the browser.
+
+## Run it yourself
+
+```bash
+pip install -r requirements.txt
+python server.py          # serves on http://localhost:8080
+```
+
+For calls between two different home networks you need a TURN relay. The app ships
+with Google STUN + the free public OpenRelay TURN servers; for maximum reliability
+drop in a free [Metered](https://www.metered.ca/tools/openrelay/) API key in the
+`ICE` list in `static/index.html`.
+
+## Security notes
+
+- The server is **blind**: it relays ciphertext and WebRTC signalling, and holds no key.
+- Encryption uses the browser's built-in Web Crypto API — no home-rolled crypto.
+- This is a two-friends tool. It uses a shared passphrase rather than the full
+  Signal-style ratchet, so there's no forward secrecy yet — a planned upgrade.
+
+## Licence
+
+MIT — see [LICENSE](LICENSE).
+
+
+##############################################################################
+### FILE: server.py   (136 lines)
+##############################################################################
+
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+CipherPie - private end-to-end encrypted chat  (relay server)
+=============================================================
+
+A tiny relay: it rooms people by a code and passes messages between them, but it
+NEVER sees what's inside. Every message is encrypted in the browser with a key
+derived from a passphrase the server never receives, so the server only ever
+relays scrambled bytes. It also relays WebRTC call-setup messages so two people
+can start a video call.
+
+Serves the web app (works on Windows, Android and iPhone in a browser, and
+installs to the phone home screen) from the same port.
+
+by ToxicHaro & Tecspypie.
+"""
+
+import json
+import os
+import time
+from collections import defaultdict
+
+from aiohttp import web, WSMsgType
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+STATIC = os.path.join(HERE, "static")
+
+# room code -> set of websockets currently in it
+ROOMS = defaultdict(set)
+# ws -> (room, name)
+PEERS = {}
+MAX_PER_ROOM = 6          # a private chat is 2, but allow a small group
+
+
+async def index(request):
+    return web.FileResponse(os.path.join(STATIC, "index.html"))
+
+
+def _peer_count(room):
+    return len(ROOMS.get(room, ()))
+
+
+async def _broadcast(room, payload, exclude=None):
+    """Send a server message (JSON) to everyone in the room except `exclude`."""
+    dead = []
+    for ws in list(ROOMS.get(room, ())):
+        if ws is exclude:
+            continue
+        try:
+            await ws.send_json(payload)
+        except Exception:
+            dead.append(ws)
+    for ws in dead:
+        await _leave(ws)
+
+
+async def _leave(ws):
+    info = PEERS.pop(ws, None)
+    if not info:
+        return
+    room, name = info
+    ROOMS[room].discard(ws)
+    if not ROOMS[room]:
+        ROOMS.pop(room, None)
+    else:
+        await _broadcast(room, {"type": "presence", "count": _peer_count(room),
+                                "event": "left", "name": name})
+
+
+async def ws_handler(request):
+    ws = web.WebSocketResponse(heartbeat=25, max_msg_size=4 * 1024 * 1024)
+    await ws.prepare(request)
+    joined_room = None
+    try:
+        async for msg in ws:
+            if msg.type == WSMsgType.ERROR:
+                break
+            if msg.type != WSMsgType.TEXT:
+                continue
+            try:
+                data = json.loads(msg.data)
+            except Exception:
+                continue
+
+            mtype = data.get("type")
+
+            # ---- join a room (first message) ----
+            if mtype == "join":
+                room = str(data.get("room", ""))[:64].strip()
+                name = str(data.get("name", "friend"))[:40]
+                if not room:
+                    await ws.send_json({"type": "error", "error": "no room code"})
+                    continue
+                if _peer_count(room) >= MAX_PER_ROOM:
+                    await ws.send_json({"type": "error", "error": "room full"})
+                    continue
+                joined_room = room
+                ROOMS[room].add(ws)
+                PEERS[ws] = (room, name)
+                await ws.send_json({"type": "joined", "count": _peer_count(room)})
+                await _broadcast(room, {"type": "presence", "count": _peer_count(room),
+                                        "event": "joined", "name": name}, exclude=ws)
+                continue
+
+            if ws not in PEERS:
+                continue  # must join first
+
+            room, _ = PEERS[ws]
+
+            # ---- relay everything else, blind, to the other peers ----
+            # Covers encrypted chat messages AND WebRTC call signalling.
+            # The server does not and cannot read encrypted payloads.
+            data["_t"] = int(time.time() * 1000)
+            await _broadcast(room, data, exclude=ws)
+    finally:
+        await _leave(ws)
+    return ws
+
+
+async def health(request):
+    return web.json_response({"ok": True, "rooms": len(ROOMS)})
+
+
+def make_app():
+    app = web.Application()
+    app.router.add_get("/", index)
+    app.router.add_get("/ws", ws_handler)
+    app.router.add_get("/health", health)
+    app.router.add_static("/", STATIC, show_index=False)
+    return app
+
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 8080))
+    web.run_app(make_app(), host="0.0.0.0", port=port)
+
+
+##############################################################################
+### FILE: requirements.txt   (1 lines)
+##############################################################################
+
+aiohttp>=3.9,<4
+
+
+##############################################################################
+### FILE: Procfile   (1 lines)
+##############################################################################
+
+web: python server.py
+
+
+##############################################################################
+### FILE: static/index.html   (361 lines)
+##############################################################################
+
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<meta name="theme-color" content="#0b1020">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>CipherPie</title>
+<style>
+:root{--bg:#0b1020;--panel:#141b31;--line:#263253;--ink:#eef2ff;--dim:#7f8cb0;
+--cyan:#36d1dc;--green:#35e08a;--red:#ff6b6b;--amber:#ffcc55;--accent:#7c5cff;}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+font:16px/1.45 "Segoe UI",system-ui,-apple-system,Arial;display:flex;flex-direction:column;overflow:hidden}
+.hide{display:none!important}
+a{color:var(--cyan)}
+
+/* ---------- setup / lock screen ---------- */
+#setup{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px;gap:14px}
+.logo{font-size:40px}
+h1{font-size:24px;margin:2px 0 0;font-weight:700}
+.sub{color:var(--dim);font-size:13px;text-align:center;max-width:320px;margin:0}
+.form{width:100%;max-width:340px;display:flex;flex-direction:column;gap:10px;margin-top:8px}
+label{font-size:12px;color:var(--dim);margin:6px 0 -4px}
+input{background:var(--panel);border:1px solid var(--line);border-radius:10px;color:var(--ink);
+font:inherit;padding:12px 14px;outline:none}
+input:focus{border-color:var(--cyan)}
+.go{background:var(--green);color:#06121f;border:0;border-radius:10px;padding:13px;font:inherit;
+font-weight:700;cursor:pointer;margin-top:6px}
+.go:active{transform:translateY(1px)}
+.note{font-size:11px;color:var(--dim);text-align:center;max-width:340px;line-height:1.5}
+
+/* ---------- chat ---------- */
+header{display:flex;align-items:center;gap:8px;padding:12px 14px;background:var(--panel);
+border-bottom:1px solid var(--line)}
+header .rm{font-weight:700}
+header .st{font-size:12px;color:var(--dim)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--dim);display:inline-block;margin-right:5px}
+.spacer{margin-left:auto}
+.iconbtn{background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:9px;
+padding:8px 11px;font:inherit;font-weight:600;cursor:pointer}
+.iconbtn:active{transform:translateY(1px)}
+.callbtn{background:var(--cyan);color:#06121f;border:0;border-radius:9px;padding:8px 11px;font:inherit;
+font-weight:700;cursor:pointer}
+.callbtn:disabled{opacity:.4;cursor:default}
+#msgs{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px}
+.msg{max-width:78%;padding:9px 12px;border-radius:14px;word-wrap:break-word;white-space:pre-wrap}
+.msg .who{font-size:11px;color:var(--dim);margin-bottom:2px}
+.msg.me{align-self:flex-end;background:var(--accent);color:#fff;border-bottom-right-radius:4px}
+.msg.them{align-self:flex-start;background:var(--panel);border:1px solid var(--line);border-bottom-left-radius:4px}
+.msg .t{font-size:10px;opacity:.6;margin-top:3px;text-align:right}
+.sys{align-self:center;color:var(--dim);font-size:12px;padding:3px 10px}
+.bar{display:flex;gap:8px;padding:10px;background:var(--panel);border-top:1px solid var(--line);
+padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+#text{flex:1;background:var(--bg);border:1px solid var(--line);border-radius:22px;color:var(--ink);
+font:inherit;padding:11px 16px;outline:none;resize:none;max-height:120px}
+#text:focus{border-color:var(--cyan)}
+#send{background:var(--green);color:#06121f;border:0;border-radius:50%;width:46px;height:46px;
+font-size:20px;cursor:pointer;flex:none}
+.banner{padding:8px 14px;text-align:center;font-size:12px}
+.banner.warn{background:#3a0b0b;color:var(--amber)}
+.banner.ok{background:rgba(53,224,138,.12);color:var(--green)}
+
+/* ---------- incoming call toast ---------- */
+#incoming{position:fixed;left:12px;right:12px;top:12px;z-index:40;background:var(--panel);
+border:1px solid var(--accent);border-radius:14px;padding:14px;display:flex;align-items:center;gap:12px;
+box-shadow:0 10px 30px rgba(0,0,0,.5)}
+#incoming .txt{flex:1}
+#incoming .nm{font-weight:700}
+#incoming .lbl{font-size:12px;color:var(--dim)}
+.rbtn{border:0;border-radius:50%;width:46px;height:46px;font-size:20px;cursor:pointer;color:#06121f}
+.rbtn.ok{background:var(--green)}
+.rbtn.no{background:var(--red)}
+
+/* ---------- call screen ---------- */
+#call{position:fixed;inset:0;z-index:50;background:#05070f;display:flex;flex-direction:column}
+#remoteV{flex:1;width:100%;height:100%;object-fit:cover;background:#05070f}
+#localV{position:absolute;right:14px;top:14px;width:104px;height:150px;object-fit:cover;border-radius:12px;
+border:2px solid rgba(255,255,255,.18);background:#11162a;z-index:2}
+#callTop{position:absolute;left:0;right:0;top:0;padding:16px;z-index:2;
+background:linear-gradient(#000a,transparent);text-align:center}
+#callTop .nm{font-weight:700;font-size:18px}
+#callTop .cst{font-size:13px;color:#cbd5ff;margin-top:2px}
+#callControls{position:absolute;left:0;right:0;bottom:0;z-index:2;display:flex;gap:18px;
+justify-content:center;padding:22px 16px calc(26px + env(safe-area-inset-bottom));
+background:linear-gradient(transparent,#000c)}
+.cc{border:0;border-radius:50%;width:60px;height:60px;font-size:24px;cursor:pointer;
+background:rgba(255,255,255,.16);color:#fff}
+.cc.off{background:#fff;color:#111}
+.cc.hang{background:var(--red);color:#fff}
+.voicebadge{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
+justify-content:center;gap:10px;color:var(--dim)}
+.voicebadge .big{font-size:64px}
+</style></head><body>
+
+<!-- ===== setup ===== -->
+<section id="setup">
+  <div class="logo">🥧🔒</div>
+  <h1>CipherPie</h1>
+  <p class="sub">Private, end-to-end encrypted chat &amp; video. You and your friend pick the same room name and secret passphrase — nobody else (not even the server) can read it.</p>
+  <div class="form">
+    <label>Your name</label>
+    <input id="i-name" placeholder="e.g. V" autocomplete="off">
+    <label>Room name (both use the same)</label>
+    <input id="i-room" placeholder="e.g. me-and-dan" autocomplete="off" autocapitalize="off">
+    <label>Secret passphrase (both use the same)</label>
+    <input id="i-pass" type="password" placeholder="a strong shared secret" autocomplete="off">
+    <button class="go" id="connect">🔒  Enter private chat</button>
+  </div>
+  <p class="note">Agree the room name &amp; passphrase with your friend <b>in person or by voice</b> — never type them into anything else. The passphrase is the key: the server only ever sees scrambled text.</p>
+  <p class="note" style="opacity:.6;margin-top:2px">by ToxicHaro &amp; Tecspypie</p>
+</section>
+
+<!-- ===== chat ===== -->
+<header id="hdr" class="hide">
+  <div>
+    <div class="rm" id="h-room">room</div>
+    <div class="st"><span class="dot" id="h-dot"></span><span id="h-status">connecting…</span></div>
+  </div>
+  <div class="spacer"></div>
+  <button class="callbtn" id="btnVideo" title="Video call" disabled>🎥</button>
+  <button class="callbtn" id="btnVoice" title="Voice call" disabled>📞</button>
+  <button class="iconbtn" id="leave">Leave</button>
+</header>
+<div id="warn" class="banner warn hide"></div>
+<div id="msgs" class="hide"></div>
+<div id="bar" class="bar hide">
+  <textarea id="text" rows="1" placeholder="Encrypted message…"></textarea>
+  <button id="send">➤</button>
+</div>
+
+<!-- ===== incoming call ===== -->
+<div id="incoming" class="hide">
+  <div class="txt"><div class="nm" id="inName">Friend</div><div class="lbl" id="inKind">Incoming call…</div></div>
+  <button class="rbtn no" id="inDecline">✕</button>
+  <button class="rbtn ok" id="inAccept">✓</button>
+</div>
+
+<!-- ===== call screen ===== -->
+<div id="call" class="hide">
+  <video id="remoteV" autoplay playsinline></video>
+  <div class="voicebadge hide" id="voiceBadge"><div class="big">🔒📞</div><div id="voiceWho">On a secure call</div></div>
+  <video id="localV" autoplay playsinline muted></video>
+  <div id="callTop"><div class="nm" id="callName">Friend</div><div class="cst" id="callState">connecting…</div></div>
+  <div id="callControls">
+    <button class="cc" id="ccMic" title="Mute">🎙️</button>
+    <button class="cc" id="ccCam" title="Camera">🎥</button>
+    <button class="cc hang" id="ccHang" title="Hang up">📵</button>
+  </div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+let ws=null, key=null, myName="friend", room="", gotPlain=0, gotFail=0;
+
+/* ---------- crypto (Web Crypto API; AES-256-GCM, key from passphrase) ---------- */
+const te=new TextEncoder(), td=new TextDecoder();
+function b64(a){let s='';const b=new Uint8Array(a);for(let i=0;i<b.length;i++)s+=String.fromCharCode(b[i]);return btoa(s);}
+function ub64(s){const bin=atob(s);const a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return a;}
+async function deriveKey(pass,rm){
+  const base=await crypto.subtle.importKey('raw',te.encode(pass),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey(
+    {name:'PBKDF2',salt:te.encode('cipherpie|'+rm),iterations:200000,hash:'SHA-256'},
+    base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function encrypt(obj){
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,te.encode(JSON.stringify(obj)));
+  return {iv:b64(iv),ct:b64(ct)};
+}
+async function decrypt(m){
+  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(m.iv)},key,ub64(m.ct));
+  return JSON.parse(td.decode(pt));
+}
+
+/* ---------- UI helpers ---------- */
+function addMsg(text,who,mine,ts){
+  const d=document.createElement('div');d.className='msg '+(mine?'me':'them');
+  const t=ts?new Date(ts):new Date();
+  d.innerHTML=(mine?'':'<div class="who"></div>')+'<div class="bd"></div>'+
+    '<div class="t">'+t.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+'</div>';
+  if(!mine) d.querySelector('.who').textContent=who||'friend';
+  d.querySelector('.bd').textContent=text;
+  const m=$('#msgs');m.appendChild(d);m.scrollTop=m.scrollHeight;
+}
+function sys(t){const d=document.createElement('div');d.className='sys';d.textContent=t;
+  const m=$('#msgs');m.appendChild(d);m.scrollTop=m.scrollHeight;}
+function setStatus(txt,colour){$('#h-status').textContent=txt;$('#h-dot').style.background=colour||'var(--dim)';}
+function warn(show,txt){const w=$('#warn');if(show){w.textContent=txt;w.classList.remove('hide');}else w.classList.add('hide');}
+function peersOnline(on){$('#btnVideo').disabled=!on;$('#btnVoice').disabled=!on;}
+
+/* ---------- connect ---------- */
+async function connect(){
+  myName=($('#i-name').value||'friend').trim().slice(0,40);
+  room=($('#i-room').value||'').trim().slice(0,64);
+  const pass=$('#i-pass').value;
+  if(!room||!pass){alert('Enter a room name and passphrase.');return;}
+  if(!crypto.subtle){alert('This browser can\'t do secure crypto here. Open the page over https.');return;}
+  key=await deriveKey(pass,room);
+  try{localStorage.setItem('cp.name',myName);localStorage.setItem('cp.room',room);}catch(e){}
+  $('#setup').classList.add('hide');
+  ['#hdr','#msgs','#bar'].forEach(s=>$(s).classList.remove('hide'));
+  $('#h-room').textContent=room;
+  openWS();
+  $('#text').focus();
+}
+function openWS(){
+  const proto=location.protocol==='https:'?'wss':'ws';
+  ws=new WebSocket(proto+'://'+location.host+'/ws');
+  ws.onopen=()=>{setStatus('securing…','var(--amber)');ws.send(JSON.stringify({type:'join',room,name:myName}));};
+  ws.onclose=()=>{setStatus('reconnecting…','var(--red)');peersOnline(false);setTimeout(openWS,2000);};
+  ws.onerror=()=>{};
+  ws.onmessage=async ev=>{
+    let d;try{d=JSON.parse(ev.data);}catch(e){return;}
+    if(d.type==='joined'){const on=d.count>1;setStatus(on?'friend online — encrypted':'waiting for your friend…',on?'var(--green)':'var(--amber)');peersOnline(on);}
+    else if(d.type==='presence'){
+       if(d.event==='joined') sys((d.name||'Friend')+' joined');
+       if(d.event==='left'){ sys((d.name||'Friend')+' left'); if(callActive) endCall(false); }
+       const on=d.count>1;
+       setStatus(on?'friend online — encrypted':'waiting for your friend…',on?'var(--green)':'var(--amber)');
+       peersOnline(on);}
+    else if(d.type==='msg'){
+       try{const p=await decrypt(d);gotPlain++;warn(false);addMsg(p.text,p.name,false,d._t);}
+       catch(e){gotFail++;warn(true,'⚠ A message couldn\'t be decrypted — your passphrases don\'t match. Both must use the exact same passphrase & room.');}
+    }
+    else if(d.type==='rtc'){
+       try{const p=await decrypt(d);await onSignal(p);}catch(e){/* not our key */}
+    }
+    else if(d.type==='error'){sys('Server: '+d.error);}
+  };
+}
+async function send(){
+  const t=$('#text').value.trim();if(!t||!ws||ws.readyState!==1)return;
+  const payload=await encrypt({text:t,name:myName});
+  ws.send(JSON.stringify(Object.assign({type:'msg'},payload)));
+  addMsg(t,myName,true);$('#text').value='';autosize();
+}
+function autosize(){const t=$('#text');t.style.height='auto';t.style.height=Math.min(120,t.scrollHeight)+'px';}
+
+/* ===================== VIDEO / VOICE CALLING ===================== */
+/* Signalling (offer/answer/ICE) is encrypted with the SAME shared key and
+   relayed blind by the server. The media itself is always encrypted
+   peer-to-peer by WebRTC (DTLS-SRTP). TURN only ever relays ciphertext. */
+const ICE=[
+  {urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']},
+  {urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turns:openrelay.metered.ca:443?transport=tcp'],
+   username:'openrelayproject',credential:'openrelayproject'}
+];
+let pc=null, localStream=null, callActive=false, isCaller=false, wantVideo=true;
+let pendingOffer=null, pendingCands=[];
+
+async function sendSignal(sub,extra){
+  const payload=await encrypt(Object.assign({sub,name:myName},extra||{}));
+  ws.send(JSON.stringify(Object.assign({type:'rtc'},payload)));
+}
+async function getMedia(video){
+  return navigator.mediaDevices.getUserMedia({audio:true,video:video?{facingMode:'user'}:false});
+}
+function makePC(){
+  const p=new RTCPeerConnection({iceServers:ICE});
+  p.onicecandidate=e=>{ if(e.candidate) sendSignal('ice',{cand:e.candidate}); };
+  p.ontrack=e=>{ $('#remoteV').srcObject=e.streams[0]; $('#callState').textContent='connected 🔒'; };
+  p.onconnectionstatechange=()=>{
+    const s=p.connectionState;
+    if(s==='connected') $('#callState').textContent='connected 🔒';
+    else if(s==='connecting') $('#callState').textContent='connecting…';
+    else if(s==='failed'||s==='closed'||s==='disconnected'){ if(callActive && s!=='disconnected') endCall(false); }
+  };
+  return p;
+}
+function showCallUI(name,video){
+  $('#call').classList.remove('hide');
+  $('#callName').textContent=name||'Friend';
+  $('#callState').textContent='connecting…';
+  $('#voiceBadge').classList.toggle('hide',video);
+  $('#localV').classList.toggle('hide',!video);
+  $('#ccCam').classList.toggle('hide',!video);
+}
+async function startCall(video){
+  if(callActive||$('#btnVideo').disabled) return;
+  isCaller=true; wantVideo=video; callActive=true;
+  try{ localStream=await getMedia(video); }
+  catch(e){ callActive=false; alert('Could not access your '+(video?'camera/mic':'microphone')+'. Check permissions.'); return; }
+  showCallUI('Friend',video);
+  $('#localV').srcObject=localStream;
+  pc=makePC();
+  localStream.getTracks().forEach(t=>pc.addTrack(t,localStream));
+  const offer=await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  await sendSignal('offer',{sdp:pc.localDescription,video});
+  $('#callState').textContent='ringing…';
+}
+async function onSignal(p){
+  if(p.sub==='offer'){
+    if(callActive){ await sendSignal('busy'); return; }        // already in a call
+    pendingOffer=p; wantVideo=!!p.video;
+    $('#inName').textContent=p.name||'Friend';
+    $('#inKind').textContent=(p.video?'Incoming video call…':'Incoming voice call…');
+    $('#incoming').classList.remove('hide');
+  }
+  else if(p.sub==='answer'){
+    if(pc) await pc.setRemoteDescription(p.sdp);
+  }
+  else if(p.sub==='ice'){
+    if(pc && pc.remoteDescription && pc.remoteDescription.type){ try{await pc.addIceCandidate(p.cand);}catch(e){} }
+    else pendingCands.push(p.cand);
+  }
+  else if(p.sub==='bye'){ endCall(false); }
+  else if(p.sub==='busy'){ $('#callState').textContent='friend is busy'; setTimeout(()=>endCall(false),1500); }
+}
+async function acceptCall(){
+  $('#incoming').classList.add('hide');
+  if(!pendingOffer) return;
+  const off=pendingOffer; pendingOffer=null; callActive=true; isCaller=false; wantVideo=!!off.video;
+  try{ localStream=await getMedia(off.video); }
+  catch(e){ callActive=false; await sendSignal('bye'); alert('Could not access your '+(off.video?'camera/mic':'microphone')+'.'); return; }
+  showCallUI(off.name,off.video);
+  $('#localV').srcObject=localStream;
+  pc=makePC();
+  localStream.getTracks().forEach(t=>pc.addTrack(t,localStream));
+  await pc.setRemoteDescription(off.sdp);
+  for(const c of pendingCands){ try{await pc.addIceCandidate(c);}catch(e){} }
+  pendingCands=[];
+  const ans=await pc.createAnswer();
+  await pc.setLocalDescription(ans);
+  await sendSignal('answer',{sdp:pc.localDescription});
+}
+function declineCall(){ $('#incoming').classList.add('hide'); pendingOffer=null; sendSignal('bye'); }
+function endCall(tell){
+  if(tell!==false) sendSignal('bye');
+  callActive=false; pendingOffer=null; pendingCands=[];
+  if(pc){ try{pc.close();}catch(e){} pc=null; }
+  if(localStream){ localStream.getTracks().forEach(t=>t.stop()); localStream=null; }
+  $('#remoteV').srcObject=null; $('#localV').srcObject=null;
+  $('#call').classList.add('hide'); $('#incoming').classList.add('hide');
+}
+function toggleMic(){ if(!localStream)return; const a=localStream.getAudioTracks()[0]; if(!a)return;
+  a.enabled=!a.enabled; $('#ccMic').classList.toggle('off',!a.enabled); $('#ccMic').textContent=a.enabled?'🎙️':'🔇'; }
+function toggleCam(){ if(!localStream)return; const v=localStream.getVideoTracks()[0]; if(!v)return;
+  v.enabled=!v.enabled; $('#ccCam').classList.toggle('off',!v.enabled); $('#ccCam').textContent=v.enabled?'🎥':'🚫'; }
+
+/* ---------- events ---------- */
+$('#connect').onclick=connect;
+$('#send').onclick=send;
+$('#text').addEventListener('input',autosize);
+$('#text').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}});
+$('#leave').onclick=()=>{if(callActive)endCall();if(ws){ws.onclose=null;ws.close();}location.reload();};
+$('#btnVideo').onclick=()=>startCall(true);
+$('#btnVoice').onclick=()=>startCall(false);
+$('#inAccept').onclick=acceptCall;
+$('#inDecline').onclick=declineCall;
+$('#ccMic').onclick=toggleMic;
+$('#ccCam').onclick=toggleCam;
+$('#ccHang').onclick=()=>endCall();
+try{$('#i-name').value=localStorage.getItem('cp.name')||'';$('#i-room').value=localStorage.getItem('cp.room')||'';}catch(e){}
+if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{});}
+</script>
+</body></html>
+
+
+##############################################################################
+### FILE: static/sw.js   (26 lines)
+##############################################################################
+
+// CipherPie service worker — caches the app shell so it installs & opens offline.
+// It never caches messages (those are live over the socket and encrypted).
+const CACHE = 'cipherpie-v1';
+const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg'];
+
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(keys =>
+    Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', e => {
+  const url = new URL(e.request.url);
+  if (url.pathname === '/ws') return;            // never touch the socket
+  if (e.request.method !== 'GET') return;
+  e.respondWith(
+    fetch(e.request).then(r => {
+      if (r.ok && url.origin === location.origin) {
+        const copy = r.clone();
+        caches.open(CACHE).then(c => c.put(e.request, copy));
+      }
+      return r;
+    }).catch(() => caches.match(e.request).then(r => r || caches.match('/')))
+  );
+});
+
+
+##############################################################################
+### FILE: static/manifest.webmanifest   (16 lines)
+##############################################################################
+
+{
+  "name": "CipherPie — private chat",
+  "short_name": "CipherPie",
+  "description": "Private, end-to-end encrypted chat with your friend.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b1020",
+  "theme_color": "#0b1020",
+  "orientation": "portrait",
+  "icons": [
+    {"src": "/icon.svg", "sizes": "192x192", "type": "image/svg+xml", "purpose": "any"},
+    {"src": "/icon.svg", "sizes": "512x512", "type": "image/svg+xml", "purpose": "any"},
+    {"src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable"}
+  ]
+}
+
+
+##############################################################################
+### FILE: static/icon.svg   (8 lines)
+##############################################################################
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" rx="112" fill="#0b1020"/>
+  <circle cx="256" cy="256" r="168" fill="none" stroke="#7c5cff" stroke-width="18"/>
+  <path d="M196 232 v-28 a60 60 0 0 1 120 0 v28" fill="none" stroke="#36d1dc" stroke-width="26" stroke-linecap="round"/>
+  <rect x="172" y="232" width="168" height="134" rx="26" fill="#36d1dc"/>
+  <circle cx="256" cy="291" r="22" fill="#0b1020"/>
+  <rect x="247" y="291" width="18" height="52" rx="9" fill="#0b1020"/>
+</svg>
+
+
+##############################################################################
+### FILE: windows/launcher.py   (47 lines)
+##############################################################################
+
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+CipherPie launcher for Windows.
+
+Opens CipherPie as its own clean app window (no browser tabs or address bar),
+using Edge or Chrome in "app mode" so camera and microphone work normally for
+video calls. Falls back to the default browser if neither is found.
+
+Build it into CipherPie.exe with build.bat (PyInstaller).
+
+by ToxicHaro & Tecspypie.
+"""
+import os
+import sys
+import shutil
+import subprocess
+import webbrowser
+
+URL = "https://cipherpie.ample.run"
+
+# Edge and Chrome both support --app mode (a framed window) and full WebRTC.
+CANDIDATES = [
+    shutil.which("msedge"),
+    r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+    r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+    shutil.which("chrome"),
+    r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+    r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+]
+
+
+def main():
+    for exe in CANDIDATES:
+        if exe and os.path.exists(exe):
+            try:
+                subprocess.Popen([exe, f"--app={URL}", "--window-size=440,820"])
+                return
+            except Exception:
+                pass
+    # Fallback: whatever the default browser is.
+    webbrowser.open(URL)
+
+
+if __name__ == "__main__":
+    main()
+    sys.exit(0)
+
+
+##############################################################################
+### FILE: windows/build.bat   (7 lines)
+##############################################################################
+
+@echo off
+echo Building CipherPie.exe ...
+py -m pip install --upgrade pyinstaller || python -m pip install --upgrade pyinstaller
+py -m PyInstaller --onefile --noconsole --name CipherPie --icon CipherPie.ico launcher.py || python -m PyInstaller --onefile --noconsole --name CipherPie --icon CipherPie.ico launcher.py
+echo.
+echo Done. Your app is in the dist folder: dist\CipherPie.exe
+pause
+
+
+##############################################################################
+### FILE: windows/BUILD.md   (29 lines)
+##############################################################################
+
+# Build CipherPie.exe (Windows)
+
+This makes a single `CipherPie.exe` that opens CipherPie in its own app window.
+
+## One-time: install Python
+If you don't have it, get Python from https://python.org (tick **"Add Python to PATH"** during install).
+
+## Build
+1. Put `launcher.py`, `build.bat` and `CipherPie.ico` in the same folder.
+2. Double-click **`build.bat`** (or run it in a terminal).
+3. When it finishes, your app is at **`dist\CipherPie.exe`**.
+
+That's it — double-click `CipherPie.exe` to launch CipherPie. You can pin it to the
+taskbar or Start menu, and right-click → Send to → Desktop to make a shortcut.
+
+## No-build alternative (easiest of all)
+CipherPie is also a PWA, so you don't actually need an .exe:
+1. Open **https://cipherpie.ample.run** in Edge or Chrome.
+2. Click the **Install** icon in the address bar (or menu → *Apps → Install this site*).
+3. It becomes a Start-menu app with its own window and icon — same result, no build.
+
+## Notes
+- The .exe is a small launcher: it opens the live site in an app window using Edge
+  or Chrome so camera/microphone work for video calls. It needs an internet
+  connection (the app is hosted on your Ample account).
+- Windows SmartScreen may warn the first time because the .exe isn't code-signed —
+  click *More info → Run anyway*. (Signing needs a paid certificate.)
+
+*by ToxicHaro & Tecspypie*
+
+
+##############################################################################
+### FILE: LICENSE   (21 lines)
+##############################################################################
+
+MIT License
+
+Copyright (c) 2026 ToxicHaro & Tecspypie
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+##############################################################################
+### FILE: .gitignore   (10 lines)
+##############################################################################
+
+__pycache__/
+*.pyc
+.env
+*.env
+.venv/
+venv/
+/tmp/
+*.tgz
+*.b64
+shot_*.png
+
+
+==============================================================================
+  END — 731 lines across 13 files
+==============================================================================

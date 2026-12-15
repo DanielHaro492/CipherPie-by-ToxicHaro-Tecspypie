@@ -110,6 +110,7 @@ justify-content:center;gap:10px;color:var(--dim)}
     <input id="i-pass" type="password" placeholder="a strong shared secret" autocomplete="off">
     <button class="go" id="connect">🔒  Enter private chat</button>
   </div>
+  <button class="iconbtn hide" id="installBtn" style="margin-top:4px">⬇ Install CipherPie as an app</button>
   <p class="note">Agree the room name &amp; passphrase with your friend <b>in person or by voice</b> — never type them into anything else. The passphrase is the key: the server only ever sees scrambled text.</p>
   <p class="note" style="opacity:.6;margin-top:2px">by ToxicHaro &amp; Tecspypie</p>
 </section>
@@ -357,5 +358,16 @@ $('#ccCam').onclick=toggleCam;
 $('#ccHang').onclick=()=>endCall();
 try{$('#i-name').value=localStorage.getItem('cp.name')||'';$('#i-room').value=localStorage.getItem('cp.room')||'';}catch(e){}
 if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{});}
+
+/* ---------- install-as-app (Chrome/Edge/Android) ---------- */
+let deferredPrompt=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;$('#installBtn').classList.remove('hide');});
+$('#installBtn').onclick=async()=>{
+  if(!deferredPrompt){ alert('To install: on iPhone tap Share → Add to Home Screen; on desktop use the install icon in the address bar.'); return; }
+  deferredPrompt.prompt();
+  try{await deferredPrompt.userChoice;}catch(e){}
+  deferredPrompt=null; $('#installBtn').classList.add('hide');
+};
+window.addEventListener('appinstalled',()=>{$('#installBtn').classList.add('hide');});
 </script>
 </body></html>
