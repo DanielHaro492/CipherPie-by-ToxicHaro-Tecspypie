@@ -1,0 +1,361 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<meta name="theme-color" content="#0b1020">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>CipherPie</title>
+<style>
+:root{--bg:#0b1020;--panel:#141b31;--line:#263253;--ink:#eef2ff;--dim:#7f8cb0;
+--cyan:#36d1dc;--green:#35e08a;--red:#ff6b6b;--amber:#ffcc55;--accent:#7c5cff;}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+font:16px/1.45 "Segoe UI",system-ui,-apple-system,Arial;display:flex;flex-direction:column;overflow:hidden}
+.hide{display:none!important}
+a{color:var(--cyan)}
+
+/* ---------- setup / lock screen ---------- */
+#setup{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px;gap:14px}
+.logo{font-size:40px}
+h1{font-size:24px;margin:2px 0 0;font-weight:700}
+.sub{color:var(--dim);font-size:13px;text-align:center;max-width:320px;margin:0}
+.form{width:100%;max-width:340px;display:flex;flex-direction:column;gap:10px;margin-top:8px}
+label{font-size:12px;color:var(--dim);margin:6px 0 -4px}
+input{background:var(--panel);border:1px solid var(--line);border-radius:10px;color:var(--ink);
+font:inherit;padding:12px 14px;outline:none}
+input:focus{border-color:var(--cyan)}
+.go{background:var(--green);color:#06121f;border:0;border-radius:10px;padding:13px;font:inherit;
+font-weight:700;cursor:pointer;margin-top:6px}
+.go:active{transform:translateY(1px)}
+.note{font-size:11px;color:var(--dim);text-align:center;max-width:340px;line-height:1.5}
+
+/* ---------- chat ---------- */
+header{display:flex;align-items:center;gap:8px;padding:12px 14px;background:var(--panel);
+border-bottom:1px solid var(--line)}
+header .rm{font-weight:700}
+header .st{font-size:12px;color:var(--dim)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--dim);display:inline-block;margin-right:5px}
+.spacer{margin-left:auto}
+.iconbtn{background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:9px;
+padding:8px 11px;font:inherit;font-weight:600;cursor:pointer}
+.iconbtn:active{transform:translateY(1px)}
+.callbtn{background:var(--cyan);color:#06121f;border:0;border-radius:9px;padding:8px 11px;font:inherit;
+font-weight:700;cursor:pointer}
+.callbtn:disabled{opacity:.4;cursor:default}
+#msgs{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px}
+.msg{max-width:78%;padding:9px 12px;border-radius:14px;word-wrap:break-word;white-space:pre-wrap}
+.msg .who{font-size:11px;color:var(--dim);margin-bottom:2px}
+.msg.me{align-self:flex-end;background:var(--accent);color:#fff;border-bottom-right-radius:4px}
+.msg.them{align-self:flex-start;background:var(--panel);border:1px solid var(--line);border-bottom-left-radius:4px}
+.msg .t{font-size:10px;opacity:.6;margin-top:3px;text-align:right}
+.sys{align-self:center;color:var(--dim);font-size:12px;padding:3px 10px}
+.bar{display:flex;gap:8px;padding:10px;background:var(--panel);border-top:1px solid var(--line);
+padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+#text{flex:1;background:var(--bg);border:1px solid var(--line);border-radius:22px;color:var(--ink);
+font:inherit;padding:11px 16px;outline:none;resize:none;max-height:120px}
+#text:focus{border-color:var(--cyan)}
+#send{background:var(--green);color:#06121f;border:0;border-radius:50%;width:46px;height:46px;
+font-size:20px;cursor:pointer;flex:none}
+.banner{padding:8px 14px;text-align:center;font-size:12px}
+.banner.warn{background:#3a0b0b;color:var(--amber)}
+.banner.ok{background:rgba(53,224,138,.12);color:var(--green)}
+
+/* ---------- incoming call toast ---------- */
+#incoming{position:fixed;left:12px;right:12px;top:12px;z-index:40;background:var(--panel);
+border:1px solid var(--accent);border-radius:14px;padding:14px;display:flex;align-items:center;gap:12px;
+box-shadow:0 10px 30px rgba(0,0,0,.5)}
+#incoming .txt{flex:1}
+#incoming .nm{font-weight:700}
+#incoming .lbl{font-size:12px;color:var(--dim)}
+.rbtn{border:0;border-radius:50%;width:46px;height:46px;font-size:20px;cursor:pointer;color:#06121f}
+.rbtn.ok{background:var(--green)}
+.rbtn.no{background:var(--red)}
+
+/* ---------- call screen ---------- */
+#call{position:fixed;inset:0;z-index:50;background:#05070f;display:flex;flex-direction:column}
+#remoteV{flex:1;width:100%;height:100%;object-fit:cover;background:#05070f}
+#localV{position:absolute;right:14px;top:14px;width:104px;height:150px;object-fit:cover;border-radius:12px;
+border:2px solid rgba(255,255,255,.18);background:#11162a;z-index:2}
+#callTop{position:absolute;left:0;right:0;top:0;padding:16px;z-index:2;
+background:linear-gradient(#000a,transparent);text-align:center}
+#callTop .nm{font-weight:700;font-size:18px}
+#callTop .cst{font-size:13px;color:#cbd5ff;margin-top:2px}
+#callControls{position:absolute;left:0;right:0;bottom:0;z-index:2;display:flex;gap:18px;
+justify-content:center;padding:22px 16px calc(26px + env(safe-area-inset-bottom));
+background:linear-gradient(transparent,#000c)}
+.cc{border:0;border-radius:50%;width:60px;height:60px;font-size:24px;cursor:pointer;
+background:rgba(255,255,255,.16);color:#fff}
+.cc.off{background:#fff;color:#111}
+.cc.hang{background:var(--red);color:#fff}
+.voicebadge{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
+justify-content:center;gap:10px;color:var(--dim)}
+.voicebadge .big{font-size:64px}
+</style></head><body>
+
+<!-- ===== setup ===== -->
+<section id="setup">
+  <div class="logo">🥧🔒</div>
+  <h1>CipherPie</h1>
+  <p class="sub">Private, end-to-end encrypted chat &amp; video. You and your friend pick the same room name and secret passphrase — nobody else (not even the server) can read it.</p>
+  <div class="form">
+    <label>Your name</label>
+    <input id="i-name" placeholder="e.g. V" autocomplete="off">
+    <label>Room name (both use the same)</label>
+    <input id="i-room" placeholder="e.g. me-and-dan" autocomplete="off" autocapitalize="off">
+    <label>Secret passphrase (both use the same)</label>
+    <input id="i-pass" type="password" placeholder="a strong shared secret" autocomplete="off">
+    <button class="go" id="connect">🔒  Enter private chat</button>
+  </div>
+  <p class="note">Agree the room name &amp; passphrase with your friend <b>in person or by voice</b> — never type them into anything else. The passphrase is the key: the server only ever sees scrambled text.</p>
+  <p class="note" style="opacity:.6;margin-top:2px">by ToxicHaro &amp; Tecspypie</p>
+</section>
+
+<!-- ===== chat ===== -->
+<header id="hdr" class="hide">
+  <div>
+    <div class="rm" id="h-room">room</div>
+    <div class="st"><span class="dot" id="h-dot"></span><span id="h-status">connecting…</span></div>
+  </div>
+  <div class="spacer"></div>
+  <button class="callbtn" id="btnVideo" title="Video call" disabled>🎥</button>
+  <button class="callbtn" id="btnVoice" title="Voice call" disabled>📞</button>
+  <button class="iconbtn" id="leave">Leave</button>
+</header>
+<div id="warn" class="banner warn hide"></div>
+<div id="msgs" class="hide"></div>
+<div id="bar" class="bar hide">
+  <textarea id="text" rows="1" placeholder="Encrypted message…"></textarea>
+  <button id="send">➤</button>
+</div>
+
+<!-- ===== incoming call ===== -->
+<div id="incoming" class="hide">
+  <div class="txt"><div class="nm" id="inName">Friend</div><div class="lbl" id="inKind">Incoming call…</div></div>
+  <button class="rbtn no" id="inDecline">✕</button>
+  <button class="rbtn ok" id="inAccept">✓</button>
+</div>
+
+<!-- ===== call screen ===== -->
+<div id="call" class="hide">
+  <video id="remoteV" autoplay playsinline></video>
+  <div class="voicebadge hide" id="voiceBadge"><div class="big">🔒📞</div><div id="voiceWho">On a secure call</div></div>
+  <video id="localV" autoplay playsinline muted></video>
+  <div id="callTop"><div class="nm" id="callName">Friend</div><div class="cst" id="callState">connecting…</div></div>
+  <div id="callControls">
+    <button class="cc" id="ccMic" title="Mute">🎙️</button>
+    <button class="cc" id="ccCam" title="Camera">🎥</button>
+    <button class="cc hang" id="ccHang" title="Hang up">📵</button>
+  </div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+let ws=null, key=null, myName="friend", room="", gotPlain=0, gotFail=0;
+
+/* ---------- crypto (Web Crypto API; AES-256-GCM, key from passphrase) ---------- */
+const te=new TextEncoder(), td=new TextDecoder();
+function b64(a){let s='';const b=new Uint8Array(a);for(let i=0;i<b.length;i++)s+=String.fromCharCode(b[i]);return btoa(s);}
+function ub64(s){const bin=atob(s);const a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return a;}
+async function deriveKey(pass,rm){
+  const base=await crypto.subtle.importKey('raw',te.encode(pass),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey(
+    {name:'PBKDF2',salt:te.encode('cipherpie|'+rm),iterations:200000,hash:'SHA-256'},
+    base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function encrypt(obj){
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,te.encode(JSON.stringify(obj)));
+  return {iv:b64(iv),ct:b64(ct)};
+}
+async function decrypt(m){
+  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(m.iv)},key,ub64(m.ct));
+  return JSON.parse(td.decode(pt));
+}
+
+/* ---------- UI helpers ---------- */
+function addMsg(text,who,mine,ts){
+  const d=document.createElement('div');d.className='msg '+(mine?'me':'them');
+  const t=ts?new Date(ts):new Date();
+  d.innerHTML=(mine?'':'<div class="who"></div>')+'<div class="bd"></div>'+
+    '<div class="t">'+t.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+'</div>';
+  if(!mine) d.querySelector('.who').textContent=who||'friend';
+  d.querySelector('.bd').textContent=text;
+  const m=$('#msgs');m.appendChild(d);m.scrollTop=m.scrollHeight;
+}
+function sys(t){const d=document.createElement('div');d.className='sys';d.textContent=t;
+  const m=$('#msgs');m.appendChild(d);m.scrollTop=m.scrollHeight;}
+function setStatus(txt,colour){$('#h-status').textContent=txt;$('#h-dot').style.background=colour||'var(--dim)';}
+function warn(show,txt){const w=$('#warn');if(show){w.textContent=txt;w.classList.remove('hide');}else w.classList.add('hide');}
+function peersOnline(on){$('#btnVideo').disabled=!on;$('#btnVoice').disabled=!on;}
+
+/* ---------- connect ---------- */
+async function connect(){
+  myName=($('#i-name').value||'friend').trim().slice(0,40);
+  room=($('#i-room').value||'').trim().slice(0,64);
+  const pass=$('#i-pass').value;
+  if(!room||!pass){alert('Enter a room name and passphrase.');return;}
+  if(!crypto.subtle){alert('This browser can\'t do secure crypto here. Open the page over https.');return;}
+  key=await deriveKey(pass,room);
+  try{localStorage.setItem('cp.name',myName);localStorage.setItem('cp.room',room);}catch(e){}
+  $('#setup').classList.add('hide');
+  ['#hdr','#msgs','#bar'].forEach(s=>$(s).classList.remove('hide'));
+  $('#h-room').textContent=room;
+  openWS();
+  $('#text').focus();
+}
+function openWS(){
+  const proto=location.protocol==='https:'?'wss':'ws';
+  ws=new WebSocket(proto+'://'+location.host+'/ws');
+  ws.onopen=()=>{setStatus('securing…','var(--amber)');ws.send(JSON.stringify({type:'join',room,name:myName}));};
+  ws.onclose=()=>{setStatus('reconnecting…','var(--red)');peersOnline(false);setTimeout(openWS,2000);};
+  ws.onerror=()=>{};
+  ws.onmessage=async ev=>{
+    let d;try{d=JSON.parse(ev.data);}catch(e){return;}
+    if(d.type==='joined'){const on=d.count>1;setStatus(on?'friend online — encrypted':'waiting for your friend…',on?'var(--green)':'var(--amber)');peersOnline(on);}
+    else if(d.type==='presence'){
+       if(d.event==='joined') sys((d.name||'Friend')+' joined');
+       if(d.event==='left'){ sys((d.name||'Friend')+' left'); if(callActive) endCall(false); }
+       const on=d.count>1;
+       setStatus(on?'friend online — encrypted':'waiting for your friend…',on?'var(--green)':'var(--amber)');
+       peersOnline(on);}
+    else if(d.type==='msg'){
+       try{const p=await decrypt(d);gotPlain++;warn(false);addMsg(p.text,p.name,false,d._t);}
+       catch(e){gotFail++;warn(true,'⚠ A message couldn\'t be decrypted — your passphrases don\'t match. Both must use the exact same passphrase & room.');}
+    }
+    else if(d.type==='rtc'){
+       try{const p=await decrypt(d);await onSignal(p);}catch(e){/* not our key */}
+    }
+    else if(d.type==='error'){sys('Server: '+d.error);}
+  };
+}
+async function send(){
+  const t=$('#text').value.trim();if(!t||!ws||ws.readyState!==1)return;
+  const payload=await encrypt({text:t,name:myName});
+  ws.send(JSON.stringify(Object.assign({type:'msg'},payload)));
+  addMsg(t,myName,true);$('#text').value='';autosize();
+}
+function autosize(){const t=$('#text');t.style.height='auto';t.style.height=Math.min(120,t.scrollHeight)+'px';}
+
+/* ===================== VIDEO / VOICE CALLING ===================== */
+/* Signalling (offer/answer/ICE) is encrypted with the SAME shared key and
+   relayed blind by the server. The media itself is always encrypted
+   peer-to-peer by WebRTC (DTLS-SRTP). TURN only ever relays ciphertext. */
+const ICE=[
+  {urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']},
+  {urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turns:openrelay.metered.ca:443?transport=tcp'],
+   username:'openrelayproject',credential:'openrelayproject'}
+];
+let pc=null, localStream=null, callActive=false, isCaller=false, wantVideo=true;
+let pendingOffer=null, pendingCands=[];
+
+async function sendSignal(sub,extra){
+  const payload=await encrypt(Object.assign({sub,name:myName},extra||{}));
+  ws.send(JSON.stringify(Object.assign({type:'rtc'},payload)));
+}
+async function getMedia(video){
+  return navigator.mediaDevices.getUserMedia({audio:true,video:video?{facingMode:'user'}:false});
+}
+function makePC(){
+  const p=new RTCPeerConnection({iceServers:ICE});
+  p.onicecandidate=e=>{ if(e.candidate) sendSignal('ice',{cand:e.candidate}); };
+  p.ontrack=e=>{ $('#remoteV').srcObject=e.streams[0]; $('#callState').textContent='connected 🔒'; };
+  p.onconnectionstatechange=()=>{
+    const s=p.connectionState;
+    if(s==='connected') $('#callState').textContent='connected 🔒';
+    else if(s==='connecting') $('#callState').textContent='connecting…';
+    else if(s==='failed'||s==='closed'||s==='disconnected'){ if(callActive && s!=='disconnected') endCall(false); }
+  };
+  return p;
+}
+function showCallUI(name,video){
+  $('#call').classList.remove('hide');
+  $('#callName').textContent=name||'Friend';
+  $('#callState').textContent='connecting…';
+  $('#voiceBadge').classList.toggle('hide',video);
+  $('#localV').classList.toggle('hide',!video);
+  $('#ccCam').classList.toggle('hide',!video);
+}
+async function startCall(video){
+  if(callActive||$('#btnVideo').disabled) return;
+  isCaller=true; wantVideo=video; callActive=true;
+  try{ localStream=await getMedia(video); }
+  catch(e){ callActive=false; alert('Could not access your '+(video?'camera/mic':'microphone')+'. Check permissions.'); return; }
+  showCallUI('Friend',video);
+  $('#localV').srcObject=localStream;
+  pc=makePC();
+  localStream.getTracks().forEach(t=>pc.addTrack(t,localStream));
+  const offer=await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  await sendSignal('offer',{sdp:pc.localDescription,video});
+  $('#callState').textContent='ringing…';
+}
+async function onSignal(p){
+  if(p.sub==='offer'){
+    if(callActive){ await sendSignal('busy'); return; }        // already in a call
+    pendingOffer=p; wantVideo=!!p.video;
+    $('#inName').textContent=p.name||'Friend';
+    $('#inKind').textContent=(p.video?'Incoming video call…':'Incoming voice call…');
+    $('#incoming').classList.remove('hide');
+  }
+  else if(p.sub==='answer'){
+    if(pc) await pc.setRemoteDescription(p.sdp);
+  }
+  else if(p.sub==='ice'){
+    if(pc && pc.remoteDescription && pc.remoteDescription.type){ try{await pc.addIceCandidate(p.cand);}catch(e){} }
+    else pendingCands.push(p.cand);
+  }
+  else if(p.sub==='bye'){ endCall(false); }
+  else if(p.sub==='busy'){ $('#callState').textContent='friend is busy'; setTimeout(()=>endCall(false),1500); }
+}
+async function acceptCall(){
+  $('#incoming').classList.add('hide');
+  if(!pendingOffer) return;
+  const off=pendingOffer; pendingOffer=null; callActive=true; isCaller=false; wantVideo=!!off.video;
+  try{ localStream=await getMedia(off.video); }
+  catch(e){ callActive=false; await sendSignal('bye'); alert('Could not access your '+(off.video?'camera/mic':'microphone')+'.'); return; }
+  showCallUI(off.name,off.video);
+  $('#localV').srcObject=localStream;
+  pc=makePC();
+  localStream.getTracks().forEach(t=>pc.addTrack(t,localStream));
+  await pc.setRemoteDescription(off.sdp);
+  for(const c of pendingCands){ try{await pc.addIceCandidate(c);}catch(e){} }
+  pendingCands=[];
+  const ans=await pc.createAnswer();
+  await pc.setLocalDescription(ans);
+  await sendSignal('answer',{sdp:pc.localDescription});
+}
+function declineCall(){ $('#incoming').classList.add('hide'); pendingOffer=null; sendSignal('bye'); }
+function endCall(tell){
+  if(tell!==false) sendSignal('bye');
+  callActive=false; pendingOffer=null; pendingCands=[];
+  if(pc){ try{pc.close();}catch(e){} pc=null; }
+  if(localStream){ localStream.getTracks().forEach(t=>t.stop()); localStream=null; }
+  $('#remoteV').srcObject=null; $('#localV').srcObject=null;
+  $('#call').classList.add('hide'); $('#incoming').classList.add('hide');
+}
+function toggleMic(){ if(!localStream)return; const a=localStream.getAudioTracks()[0]; if(!a)return;
+  a.enabled=!a.enabled; $('#ccMic').classList.toggle('off',!a.enabled); $('#ccMic').textContent=a.enabled?'🎙️':'🔇'; }
+function toggleCam(){ if(!localStream)return; const v=localStream.getVideoTracks()[0]; if(!v)return;
+  v.enabled=!v.enabled; $('#ccCam').classList.toggle('off',!v.enabled); $('#ccCam').textContent=v.enabled?'🎥':'🚫'; }
+
+/* ---------- events ---------- */
+$('#connect').onclick=connect;
+$('#send').onclick=send;
+$('#text').addEventListener('input',autosize);
+$('#text').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}});
+$('#leave').onclick=()=>{if(callActive)endCall();if(ws){ws.onclose=null;ws.close();}location.reload();};
+$('#btnVideo').onclick=()=>startCall(true);
+$('#btnVoice').onclick=()=>startCall(false);
+$('#inAccept').onclick=acceptCall;
+$('#inDecline').onclick=declineCall;
+$('#ccMic').onclick=toggleMic;
+$('#ccCam').onclick=toggleCam;
+$('#ccHang').onclick=()=>endCall();
+try{$('#i-name').value=localStorage.getItem('cp.name')||'';$('#i-room').value=localStorage.getItem('cp.room')||'';}catch(e){}
+if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{});}
+</script>
+</body></html>
