@@ -13,36 +13,43 @@
 --cyan:#36d1dc;--green:#35e08a;--red:#ff6b6b;--amber:#ffcc55;--accent:#7c5cff;}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);
-font:16px/1.45 "Segoe UI",system-ui,-apple-system,Arial;display:flex;flex-direction:column;overflow:hidden}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Segoe UI",system-ui,-apple-system,Arial;display:flex;flex-direction:column;overflow:hidden}
 .hide{display:none!important}
 a{color:var(--cyan)}
-.center{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px;gap:14px}
+.center{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px;gap:14px;overflow:auto}
 .logo{font-size:40px}
 h1{font-size:24px;margin:2px 0 0;font-weight:700}
 .sub{color:var(--dim);font-size:13px;text-align:center;max-width:320px;margin:0}
 .form{width:100%;max-width:340px;display:flex;flex-direction:column;gap:10px;margin-top:8px}
 label{font-size:12px;color:var(--dim);margin:6px 0 -4px}
-input,select{background:var(--panel);border:1px solid var(--line);border-radius:10px;color:var(--ink);
-font:inherit;padding:12px 14px;outline:none}
-input:focus,select:focus{border-color:var(--cyan)}
-.go{background:var(--green);color:#06121f;border:0;border-radius:10px;padding:13px;font:inherit;
-font-weight:700;cursor:pointer;margin-top:6px}
+input,select,textarea{background:var(--panel);border:1px solid var(--line);border-radius:10px;color:var(--ink);font:inherit;padding:12px 14px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--cyan)}
+.go{background:var(--green);color:#06121f;border:0;border-radius:10px;padding:13px;font:inherit;font-weight:700;cursor:pointer;margin-top:6px}
 .go:active{transform:translateY(1px)}
 .note{font-size:11px;color:var(--dim);text-align:center;max-width:340px;line-height:1.5}
 .linkbtn{background:none;border:0;color:var(--cyan);font:inherit;font-size:12px;cursor:pointer;text-decoration:underline}
-
-/* chat */
 header{display:flex;align-items:center;gap:8px;padding:12px 14px;background:var(--panel);border-bottom:1px solid var(--line)}
-header .rm{font-weight:700}
+header .rm{font-weight:700;max-width:42vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 header .st{font-size:12px;color:var(--dim)}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--dim);display:inline-block;margin-right:5px}
 .spacer{margin-left:auto}
-.iconbtn{background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:9px;padding:8px 11px;font:inherit;font-weight:600;cursor:pointer}
+.iconbtn{background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:9px;padding:8px 10px;font:inherit;font-weight:600;cursor:pointer}
+.iconbtn.on{border-color:var(--cyan);color:var(--cyan)}
 .iconbtn:active{transform:translateY(1px)}
-.callbtn{background:var(--cyan);color:#06121f;border:0;border-radius:9px;padding:8px 11px;font:inherit;font-weight:700;cursor:pointer}
+.callbtn{background:var(--cyan);color:#06121f;border:0;border-radius:9px;padding:8px 10px;font:inherit;font-weight:700;cursor:pointer}
 .callbtn:disabled{opacity:.4;cursor:default}
-#msgs{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px}
+.tabbar{display:flex;gap:6px;padding:8px 10px;background:var(--panel);border-bottom:1px solid var(--line);overflow-x:auto;align-items:center}
+.tab{flex:none;display:flex;align-items:center;gap:6px;background:var(--bg);border:1px solid var(--line);color:var(--ink);border-radius:20px;padding:6px 10px;font:inherit;font-size:13px;cursor:pointer;max-width:170px}
+.tab.on{border-color:var(--cyan);background:#10213a}
+.tab .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tab .badge{background:var(--green);color:#06121f;border-radius:10px;font-size:11px;padding:0 6px;font-weight:700}
+.tab .x{opacity:.55;font-size:12px}
+#addTab{flex:none;background:var(--bg);border:1px dashed var(--line);color:var(--cyan);border-radius:20px;padding:6px 12px;font:inherit;cursor:pointer}
+.onlinebar{display:flex;gap:6px;padding:6px 12px;background:#0d1426;border-bottom:1px solid var(--line);overflow-x:auto;font-size:12px;align-items:center;color:var(--dim)}
+.uchip{flex:none;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:2px 9px;color:var(--ink);display:flex;align-items:center;gap:5px}
+.uchip .d{width:7px;height:7px;border-radius:50%;background:var(--green);display:inline-block}
+#msgwrap{flex:1;display:flex;flex-direction:column;min-height:0}
+.msgs{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px}
 .msg{max-width:78%;padding:9px 12px;border-radius:14px;word-wrap:break-word;white-space:pre-wrap}
 .msg .who{font-size:11px;color:var(--dim);margin-bottom:2px}
 .msg.me{align-self:flex-end;background:var(--accent);color:#fff;border-bottom-right-radius:4px}
@@ -50,155 +57,145 @@ header .st{font-size:12px;color:var(--dim)}
 .msg .meta{font-size:10px;opacity:.65;margin-top:3px;text-align:right;display:flex;gap:4px;justify-content:flex-end;align-items:center}
 .msg img{max-width:100%;border-radius:10px;display:block;margin-top:2px;cursor:pointer}
 .msg .file{display:flex;align-items:center;gap:8px;text-decoration:none;color:inherit}
-.tick{font-size:11px}
-.tick.read{color:#8fd3ff}
+.tick{font-size:11px}.tick.read{color:#8fd3ff}
 .sys{align-self:center;color:var(--dim);font-size:12px;padding:3px 10px;text-align:center}
-.typing{align-self:flex-start;color:var(--dim);font-size:12px;font-style:italic;padding:2px 10px}
+.typing{color:var(--dim);font-size:12px;font-style:italic;padding:2px 14px}
 .bar{display:flex;gap:8px;padding:10px;background:var(--panel);border-top:1px solid var(--line);align-items:flex-end;padding-bottom:calc(10px + env(safe-area-inset-bottom))}
-#text{flex:1;background:var(--bg);border:1px solid var(--line);border-radius:22px;color:var(--ink);font:inherit;padding:11px 16px;outline:none;resize:none;max-height:120px}
-#text:focus{border-color:var(--cyan)}
+#text,#feedText{flex:1;background:var(--bg);border:1px solid var(--line);border-radius:22px;color:var(--ink);font:inherit;padding:11px 16px;outline:none;resize:none;max-height:120px}
 .circbtn{border:0;border-radius:50%;width:46px;height:46px;font-size:20px;cursor:pointer;flex:none}
-#attach{background:var(--panel);border:1px solid var(--line);color:var(--ink)}
+.plainbtn{background:var(--panel);border:1px solid var(--line);color:var(--ink)}
 #send{background:var(--green);color:#06121f}
 .banner{padding:8px 14px;text-align:center;font-size:12px}
 .banner.warn{background:#3a0b0b;color:var(--amber)}
-
+/* emoji */
+#emojibar{display:flex;flex-wrap:wrap;gap:2px;padding:8px 10px;background:var(--panel);border-top:1px solid var(--line);max-height:170px;overflow-y:auto}
+#emojibar button{background:none;border:0;font-size:22px;cursor:pointer;padding:4px;border-radius:8px}
+#emojibar button:hover{background:var(--line)}
+/* feed */
+#feedview{flex:1;display:flex;flex-direction:column;min-height:0}
+#feedlist{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:12px}
+.post{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+.post .ph{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);margin-bottom:4px}
+.post .pn{font-weight:700;color:var(--ink)}
+.post .ptext{white-space:pre-wrap;word-wrap:break-word}
+.post .pacts{display:flex;gap:10px;margin-top:8px;align-items:center}
+.pbtn{background:var(--bg);border:1px solid var(--line);color:var(--ink);border-radius:16px;padding:4px 10px;font:inherit;font-size:13px;cursor:pointer}
+.pbtn.on{border-color:var(--cyan);color:var(--cyan)}
+.comments{margin-top:8px;border-top:1px solid var(--line);padding-top:8px;display:flex;flex-direction:column;gap:6px}
+.cmt{font-size:13px}.cmt .cn{font-weight:700;color:var(--cyan)}
+.caddrow{display:flex;gap:6px;margin-top:6px}
+.caddrow input{flex:1;padding:8px 12px;border-radius:16px}
+.caddrow button{flex:none}
+.feedempty{color:var(--dim);text-align:center;margin-top:30px;font-size:14px}
 /* modal */
 .modal{position:fixed;inset:0;z-index:60;background:rgba(2,5,12,.72);display:flex;align-items:center;justify-content:center;padding:20px}
 .sheet{background:var(--panel);border:1px solid var(--line);border-radius:16px;max-width:360px;width:100%;padding:18px;max-height:85vh;overflow:auto}
 .sheet h3{margin:0 0 10px;font-size:17px}
 .row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
-.row:first-of-type{border-top:0}
-.row .lab{font-size:14px}
-.row .desc{font-size:11px;color:var(--dim)}
+.row:first-of-type{border-top:0}.row .lab{font-size:14px}.row .desc{font-size:11px;color:var(--dim)}
 .code{font-family:ui-monospace,Consolas,monospace;font-size:18px;letter-spacing:2px;text-align:center;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:6px;word-spacing:6px}
 #qrbox{display:flex;justify-content:center;margin-top:10px;background:#fff;padding:12px;border-radius:10px}
 .invite{font-size:12px;color:var(--dim);word-break:break-all;margin-top:8px;text-align:center}
-
-/* incoming call */
 #incoming{position:fixed;left:12px;right:12px;top:12px;z-index:40;background:var(--panel);border:1px solid var(--accent);border-radius:14px;padding:14px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 #incoming .txt{flex:1}#incoming .nm{font-weight:700}#incoming .lbl{font-size:12px;color:var(--dim)}
 .rbtn{border:0;border-radius:50%;width:46px;height:46px;font-size:20px;cursor:pointer;color:#06121f}
 .rbtn.ok{background:var(--green)}.rbtn.no{background:var(--red)}
-
-/* call screen */
 #call{position:fixed;inset:0;z-index:50;background:#05070f;display:flex;flex-direction:column}
 #remoteV{flex:1;width:100%;height:100%;object-fit:cover;background:#05070f}
 #localV{position:absolute;right:14px;top:14px;width:104px;height:150px;object-fit:cover;border-radius:12px;border:2px solid rgba(255,255,255,.18);background:#11162a;z-index:2}
 #callTop{position:absolute;left:0;right:0;top:0;padding:16px;z-index:2;background:linear-gradient(#000a,transparent);text-align:center}
 #callTop .nm{font-weight:700;font-size:18px}#callTop .cst{font-size:13px;color:#cbd5ff;margin-top:2px}
-#callControls{position:absolute;left:0;right:0;bottom:0;z-index:2;display:flex;gap:16px;justify-content:center;padding:22px 16px calc(26px + env(safe-area-inset-bottom));background:linear-gradient(transparent,#000c);flex-wrap:wrap}
-.cc{border:0;border-radius:50%;width:58px;height:58px;font-size:23px;cursor:pointer;background:rgba(255,255,255,.16);color:#fff}
+#callControls{position:absolute;left:0;right:0;bottom:0;z-index:2;display:flex;gap:14px;justify-content:center;padding:22px 16px calc(26px + env(safe-area-inset-bottom));background:linear-gradient(transparent,#000c);flex-wrap:wrap}
+.cc{border:0;border-radius:50%;width:56px;height:56px;font-size:22px;cursor:pointer;background:rgba(255,255,255,.16);color:#fff}
 .cc.off{background:#fff;color:#111}.cc.hang{background:var(--red);color:#fff}
 .voicebadge{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--dim)}
 .voicebadge .big{font-size:64px}
-#volwrap{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.16);border-radius:30px;padding:0 14px;height:58px;color:#fff;font-size:20px}
-#vol{-webkit-appearance:none;appearance:none;width:110px;height:6px;border-radius:3px;background:rgba(255,255,255,.35);outline:none}
+#volwrap{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.16);border-radius:30px;padding:0 14px;height:56px;color:#fff;font-size:20px}
+#vol{-webkit-appearance:none;appearance:none;width:100px;height:6px;border-radius:3px;background:rgba(255,255,255,.35);outline:none}
 #vol::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#fff;cursor:pointer}
 #vol::-moz-range-thumb{width:18px;height:18px;border:0;border-radius:50%;background:#fff;cursor:pointer}
 </style></head><body>
 
-<!-- ===== PIN lock ===== -->
 <section id="pinlock" class="center hide">
-  <div class="logo">🔒</div>
-  <h1>Locked</h1>
-  <p class="sub">Enter your PIN to open CipherPie.</p>
-  <div class="form">
-    <input id="pinInput" type="password" inputmode="numeric" placeholder="PIN" autocomplete="off">
-    <button class="go" id="pinUnlock">Unlock</button>
-  </div>
+  <div class="logo">🔒</div><h1>Locked</h1><p class="sub">Enter your PIN to open CipherPie.</p>
+  <div class="form"><input id="pinInput" type="password" inputmode="numeric" placeholder="PIN" autocomplete="off"><button class="go" id="pinUnlock">Unlock</button></div>
 </section>
 
-<!-- ===== setup ===== -->
 <section id="setup" class="center hide">
-  <div class="logo">🥧🔒</div>
-  <h1>CipherPie</h1>
-  <p class="sub">Private, end-to-end encrypted chat &amp; video. You and your friend pick the same room name and secret passphrase — nobody else (not even the server) can read it.</p>
+  <div class="logo">🥧🔒</div><h1>CipherPie</h1>
+  <p class="sub">Private, end-to-end encrypted chat, calls &amp; a shared feed. You and your friends pick the same room name and secret passphrase — nobody else (not even the server) can read it.</p>
   <div class="form">
-    <label>Your name</label>
-    <input id="i-name" placeholder="e.g. V" autocomplete="off">
-    <label>Room name (both use the same)</label>
-    <input id="i-room" placeholder="e.g. me-and-dan" autocomplete="off" autocapitalize="off">
-    <label>Secret passphrase (both use the same)</label>
-    <input id="i-pass" type="password" placeholder="a strong shared secret" autocomplete="off">
-    <button class="go" id="connect">🔒  Enter private chat</button>
+    <label>Your name</label><input id="i-name" placeholder="e.g. V" autocomplete="off">
+    <label>Room name (everyone uses the same)</label><input id="i-room" placeholder="e.g. me-and-dan" autocomplete="off" autocapitalize="off">
+    <label>Secret passphrase (everyone uses the same)</label><input id="i-pass" type="password" placeholder="a strong shared secret" autocomplete="off">
+    <button class="go" id="connect">🔒  Enter room</button>
+    <button class="linkbtn hide" id="setupCancel">Cancel</button>
   </div>
   <button class="iconbtn hide" id="installBtn" style="margin-top:4px">⬇ Install CipherPie as an app</button>
   <button class="linkbtn" id="setPinBtn">Set / change app PIN</button>
-  <p class="note">Agree the room name &amp; passphrase with your friend <b>in person or by voice</b> — never type them into anything else. The passphrase is the key: the server only ever sees scrambled text.</p>
+  <p class="note">Agree the room name &amp; passphrase <b>in person or by voice</b> — never type them anywhere else. The passphrase is the key: the server only ever sees scrambled text.</p>
   <p class="note" style="opacity:.6;margin-top:2px">by ToxicHaro &amp; Tecspypie</p>
 </section>
 
-<!-- ===== chat ===== -->
 <header id="hdr" class="hide">
-  <div>
-    <div class="rm" id="h-room">room</div>
-    <div class="st"><span class="dot" id="h-dot"></span><span id="h-status">connecting…</span></div>
-  </div>
+  <div><div class="rm" id="h-room">room</div><div class="st"><span class="dot" id="h-dot"></span><span id="h-status">connecting…</span></div></div>
   <div class="spacer"></div>
+  <button class="iconbtn" id="feedToggle" title="News feed">📰</button>
   <button class="callbtn" id="btnVideo" title="Video call" disabled>🎥</button>
   <button class="callbtn" id="btnVoice" title="Voice call" disabled>📞</button>
   <button class="iconbtn" id="menuBtn" title="Menu">⋯</button>
-  <button class="iconbtn" id="leave">Leave</button>
+  <button class="iconbtn" id="leave" title="Close this room">✕</button>
 </header>
+<div id="tabs" class="tabbar hide"><button id="addTab">＋ Room</button></div>
+<div id="online" class="onlinebar hide"></div>
 <div id="warn" class="banner warn hide"></div>
-<div id="msgs" class="hide"></div>
+<div id="msgwrap" class="hide"></div>
 <div id="typing" class="typing hide"></div>
+
+<!-- feed view -->
+<div id="feedview" class="hide">
+  <div id="feedlist"></div>
+  <div class="bar">
+    <button class="circbtn plainbtn" id="feedEmoji" title="Emoji">😀</button>
+    <textarea id="feedText" rows="1" placeholder="Post to the room feed…"></textarea>
+    <button class="circbtn" id="feedPost" style="background:var(--cyan);color:#06121f">▲</button>
+  </div>
+</div>
+
+<!-- chat input -->
+<div id="emojibar" class="hide"></div>
 <div id="bar" class="bar hide">
   <input id="fileInput" type="file" class="hide" accept="image/*,video/*,audio/*,.pdf,.txt,.zip,.doc,.docx">
-  <button class="circbtn" id="attach" title="Send a photo or file">📎</button>
+  <button class="circbtn plainbtn" id="attach" title="Send a photo or file">📎</button>
+  <button class="circbtn plainbtn" id="emojiBtn" title="Emoji">😀</button>
   <textarea id="text" rows="1" placeholder="Encrypted message…"></textarea>
   <button class="circbtn" id="send">➤</button>
 </div>
 
-<!-- ===== menu modal ===== -->
-<div id="menu" class="modal hide">
-  <div class="sheet">
-    <h3>CipherPie settings</h3>
-    <div class="row"><div><div class="lab">Safety code</div><div class="desc">Compare with your friend to confirm nobody's listening</div></div></div>
-    <div class="code" id="safetyCode">…</div>
-    <div class="row">
-      <div><div class="lab">Disappearing messages</div><div class="desc">Auto-delete new messages after…</div></div>
-      <select id="ttlSel"><option value="0">Off</option><option value="60000">1 min</option><option value="3600000">1 hour</option><option value="86400000">1 day</option><option value="604800000">1 week</option></select>
-    </div>
-    <div class="row">
-      <div><div class="lab">Notifications</div><div class="desc">Alert me to new messages</div></div>
-      <button class="iconbtn" id="notifBtn">Enable</button>
-    </div>
-    <div class="row">
-      <div><div class="lab">Share invite</div><div class="desc">QR / link that fills in the room name (share the passphrase separately)</div></div>
-      <button class="iconbtn" id="shareBtn">Show</button>
-    </div>
-    <div id="shareArea" class="hide"><div id="qrbox"></div><div class="invite" id="inviteLink"></div></div>
-    <div class="row">
-      <div><div class="lab">Clear chat history</div><div class="desc">Delete saved messages on this device</div></div>
-      <button class="iconbtn" id="clearBtn">Clear</button>
-    </div>
-    <button class="go" id="menuClose" style="width:100%;margin-top:14px">Close</button>
-  </div>
-</div>
+<!-- menu -->
+<div id="menu" class="modal hide"><div class="sheet">
+  <h3>CipherPie settings</h3>
+  <div class="row"><div><div class="lab">Safety code</div><div class="desc">Compare with your friends to confirm nobody's listening</div></div></div>
+  <div class="code" id="safetyCode">…</div>
+  <div class="row"><div><div class="lab">Disappearing messages</div><div class="desc">Auto-delete new messages after…</div></div>
+    <select id="ttlSel"><option value="0">Off</option><option value="60000">1 min</option><option value="3600000">1 hour</option><option value="86400000">1 day</option><option value="604800000">1 week</option></select></div>
+  <div class="row"><div><div class="lab">Notifications</div><div class="desc">Alert me to new messages</div></div><button class="iconbtn" id="notifBtn">Enable</button></div>
+  <div class="row"><div><div class="lab">Share invite</div><div class="desc">QR / link that fills in the room name (share the passphrase separately)</div></div><button class="iconbtn" id="shareBtn">Show</button></div>
+  <div id="shareArea" class="hide"><div id="qrbox"></div><div class="invite" id="inviteLink"></div></div>
+  <div class="row"><div><div class="lab">Clear chat history</div><div class="desc">Delete saved messages for this room on this device</div></div><button class="iconbtn" id="clearBtn">Clear</button></div>
+  <button class="go" id="menuClose" style="width:100%;margin-top:14px">Close</button>
+</div></div>
 
-<!-- ===== set PIN modal ===== -->
-<div id="pinSet" class="modal hide">
-  <div class="sheet">
-    <h3>App PIN</h3>
-    <p class="desc" style="margin:0 0 8px">A PIN locks the app when you open it on this device. Leave blank and save to remove it.</p>
-    <div class="form" style="max-width:none">
-      <input id="pinNew" type="password" inputmode="numeric" placeholder="New PIN (numbers)" autocomplete="off">
-      <button class="go" id="pinSave">Save</button>
-      <button class="linkbtn" id="pinCancel">Cancel</button>
-    </div>
-  </div>
-</div>
+<div id="pinSet" class="modal hide"><div class="sheet">
+  <h3>App PIN</h3><p class="desc" style="margin:0 0 8px">A PIN locks the app when you open it on this device. Leave blank and save to remove it.</p>
+  <div class="form" style="max-width:none"><input id="pinNew" type="password" inputmode="numeric" placeholder="New PIN (numbers)" autocomplete="off"><button class="go" id="pinSave">Save</button><button class="linkbtn" id="pinCancel">Cancel</button></div>
+</div></div>
 
-<!-- ===== incoming call ===== -->
 <div id="incoming" class="hide">
   <div class="txt"><div class="nm" id="inName">Friend</div><div class="lbl" id="inKind">Incoming call…</div></div>
-  <button class="rbtn no" id="inDecline">✕</button>
-  <button class="rbtn ok" id="inAccept">✓</button>
+  <button class="rbtn no" id="inDecline">✕</button><button class="rbtn ok" id="inAccept">✓</button>
 </div>
 
-<!-- ===== call screen ===== -->
 <div id="call" class="hide">
   <video id="remoteV" autoplay playsinline muted></video>
   <audio id="remoteA" autoplay></audio>
@@ -216,292 +213,319 @@ header .st{font-size:12px;color:var(--dim)}
 
 <script>
 const $=s=>document.querySelector(s);
-let ws=null, key=null, myName="friend", room="", ttl=0;
 const te=new TextEncoder(), td=new TextDecoder();
+let tabs=[], active=null, feedOpen=false, addingMode=false, emojiTarget='#text';
 
 /* ---------- crypto ---------- */
 function b64(a){let s='';const b=new Uint8Array(a);for(let i=0;i<b.length;i++)s+=String.fromCharCode(b[i]);return btoa(s);}
 function ub64(s){const bin=atob(s);const a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return a;}
 async function sha256hex(str){const h=await crypto.subtle.digest('SHA-256',te.encode(str));return [...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('');}
-async function deriveKey(pass,rm){
-  const base=await crypto.subtle.importKey('raw',te.encode(pass),'PBKDF2',false,['deriveKey']);
-  return crypto.subtle.deriveKey({name:'PBKDF2',salt:te.encode('cipherpie|'+rm),iterations:200000,hash:'SHA-256'},
-    base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
-}
-async function encObj(obj){
-  const iv=crypto.getRandomValues(new Uint8Array(12));
-  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,te.encode(JSON.stringify(obj)));
-  return {iv:b64(iv),ct:b64(ct)};
-}
-async function decEnv(m){
-  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(m.iv)},key,ub64(m.ct));
-  return JSON.parse(td.decode(pt));
-}
-async function safetyCode(pass,rm){
-  const h=new Uint8Array(await crypto.subtle.digest('SHA-256',te.encode('cipherpie-verify|'+rm+'|'+pass)));
-  let groups=[]; for(let g=0;g<5;g++){let s='';for(let i=0;i<2;i++)s+=(h[g*2+i]%100).toString().padStart(2,'0');groups.push(s);}
-  return groups.join(' ');
-}
+async function deriveKey(pass,rm){const base=await crypto.subtle.importKey('raw',te.encode(pass),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt:te.encode('cipherpie|'+rm),iterations:200000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);}
+async function encObj(key,obj){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,te.encode(JSON.stringify(obj)));return {iv:b64(iv),ct:b64(ct)};}
+async function decEnv(key,m){const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(m.iv)},key,ub64(m.ct));return JSON.parse(td.decode(pt));}
+async function safetyCode(pass,rm){const h=new Uint8Array(await crypto.subtle.digest('SHA-256',te.encode('cipherpie-verify|'+rm+'|'+pass)));
+  let g=[];for(let i=0;i<5;i++){let s='';for(let j=0;j<2;j++)s+=(h[i*2+j]%100).toString().padStart(2,'0');g.push(s);}return g.join(' ');}
 
-/* ---------- history (encrypted envelopes in localStorage) ---------- */
-function histKey(){return 'cp.hist.'+room;}
-function loadHist(){try{return JSON.parse(localStorage.getItem(histKey())||'[]');}catch(e){return [];}}
-function saveHist(arr){try{localStorage.setItem(histKey(),JSON.stringify(arr.slice(-300)));}catch(e){}}
-function pushHist(entry){const a=loadHist();a.push(entry);saveHist(a);}
+/* ---------- history (encrypted, per room) ---------- */
+function histKey(room){return 'cp.hist.'+room;}
+function loadHist(room){try{return JSON.parse(localStorage.getItem(histKey(room))||'[]');}catch(e){return [];}}
+function saveHist(room,arr){try{localStorage.setItem(histKey(room),JSON.stringify(arr.slice(-300)));}catch(e){}}
+function pushHist(room,entry){const a=loadHist(room);a.push(entry);saveHist(room,a);}
 function pruneExpired(arr){const now=Date.now();return arr.filter(e=>!e.exp||e.exp>now);}
 
-/* ---------- UI ---------- */
-const sentEls={};
-function tickText(st){return st==='read'?'✓✓':st==='delivered'?'✓✓':'✓';}
-function renderMsg(inner,mine,t,env){
-  const d=document.createElement('div');d.className='msg '+(mine?'me':'them');d.dataset.id=inner.id||'';
-  let html=(mine?'':'<div class="who"></div>')+'<div class="bd"></div>';
-  html+='<div class="meta"><span class="tm"></span>'+(mine?'<span class="tick">✓</span>':'')+'</div>';
-  d.innerHTML=html;
-  if(!mine) d.querySelector('.who').textContent=inner.name||'friend';
-  const bd=d.querySelector('.bd');
-  if(inner.k==='file'){
-    if((inner.mime||'').startsWith('image/')){
-      const img=document.createElement('img');img.src='data:'+inner.mime+';base64,'+inner.data;
-      img.onclick=()=>window.open(img.src,'_blank');bd.appendChild(img);
-    }else{
-      const a=document.createElement('a');a.className='file';a.href='data:'+(inner.mime||'application/octet-stream')+';base64,'+inner.data;
-      a.download=inner.fname||'file';a.innerHTML='📄 '+(inner.fname||'file');bd.appendChild(a);
-    }
-  }else{ bd.textContent=inner.text||''; }
-  d.querySelector('.tm').textContent=new Date(t||Date.now()).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
-  $('#msgs').appendChild(d);$('#msgs').scrollTop=$('#msgs').scrollHeight;
-  if(mine&&inner.id) sentEls[inner.id]=d;
-  if(inner.exp){ const ms=inner.exp-Date.now(); setTimeout(()=>{d.remove();},Math.max(0,ms)); }
-  return d;
-}
-function setTick(id,st){const d=sentEls[id];if(!d)return;const t=d.querySelector('.tick');if(!t)return;t.textContent=tickText(st);t.className='tick'+(st==='read'?' read':'');}
-function sys(t){const d=document.createElement('div');d.className='sys';d.textContent=t;$('#msgs').appendChild(d);$('#msgs').scrollTop=$('#msgs').scrollHeight;}
-function setStatus(txt,c){$('#h-status').textContent=txt;$('#h-dot').style.background=c||'var(--dim)';}
-function warn(show,txt){const w=$('#warn');if(show){w.textContent=txt;w.classList.remove('hide');}else w.classList.add('hide');}
-function peersOnline(on){$('#btnVideo').disabled=!on;$('#btnVoice').disabled=!on;}
+/* ---------- ring tones ---------- */
+let audioCtx=null,ringNodes=null,ringTimer=null;
+function ensureAudio(){try{if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();}catch(e){}}
+function startRing(){ensureAudio();if(!audioCtx)return;stopRing();
+  const g=audioCtx.createGain();g.gain.value=0;g.connect(audioCtx.destination);
+  const o1=audioCtx.createOscillator();o1.type='sine';o1.frequency.value=440;o1.connect(g);o1.start();
+  const o2=audioCtx.createOscillator();o2.type='sine';o2.frequency.value=480;o2.connect(g);o2.start();
+  ringNodes={g,o1,o2};
+  const cycle=()=>{if(!ringNodes)return;const t=audioCtx.currentTime,v=0.13;
+    g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(0,t);
+    g.gain.setValueAtTime(v,t+0.0);g.gain.setValueAtTime(0,t+0.4);
+    g.gain.setValueAtTime(v,t+0.6);g.gain.setValueAtTime(0,t+1.0);
+    ringTimer=setTimeout(cycle,3000);};cycle();}
+function stopRing(){if(ringTimer){clearTimeout(ringTimer);ringTimer=null;}if(ringNodes){try{ringNodes.o1.stop();ringNodes.o2.stop();ringNodes.g.disconnect();}catch(e){}ringNodes=null;}try{navigator.vibrate&&navigator.vibrate(0);}catch(e){}}
 
-/* ---------- connect ---------- */
-async function connect(){
-  myName=($('#i-name').value||'friend').trim().slice(0,40);
-  room=($('#i-room').value||'').trim().slice(0,64);
-  const pass=$('#i-pass').value;
-  if(!room||!pass){alert('Enter a room name and passphrase.');return;}
-  if(!crypto.subtle){alert('This browser can\'t do secure crypto here. Open the page over https.');return;}
-  key=await deriveKey(pass,room);
-  try{localStorage.setItem('cp.name',myName);localStorage.setItem('cp.room',room);}catch(e){}
-  safetyCode(pass,room).then(c=>$('#safetyCode').textContent=c);
-  $('#setup').classList.add('hide');
-  ['#hdr','#msgs','#bar'].forEach(s=>$(s).classList.remove('hide'));
-  $('#h-room').textContent=room;
-  // render saved history
-  let hist=pruneExpired(loadHist());saveHist(hist);
-  for(const e of hist){ try{ renderMsg(await decEnv(e), e.mine, e.t); }catch(err){} }
-  if(hist.length) sys('— saved messages above —');
-  openWS();
-  requestNotif();
-  $('#text').focus();
+/* ---------- emoji ---------- */
+const EMOJIS="😀 😁 😂 🤣 😊 😍 😘 😎 🤩 🥳 😇 🙂 😉 😌 😋 🤗 🤔 🤨 😐 😴 😅 😭 😢 😤 😠 😡 🥺 😳 😱 🤯 🤐 🤫 🙄 😬 🤥 😷 🤒 🤕 🤧 🥶 🥵 👍 👎 👌 ✌️ 🤞 🤟 🤘 👏 🙌 🙏 💪 🫶 👋 🤙 💯 🔥 ✨ 🎉 ❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💔 ❤️‍🔥 💕 💞 ⭐ 🌟 💫 ☀️ 🌈 ⚡ 💥 🎮 🎧 🎵 📷 📸 🍕 🍔 🍟 🌮 🍦 🍺 🍻 ☕ ⚽ 🏀 🎯 🚗 ✈️ 🏠 💻 📱 🔒 🔑 👀 💤 ✅ ❌ ❓ ❗".split(" ");
+function buildEmoji(){const bar=$('#emojibar');bar.innerHTML='';EMOJIS.forEach(e=>{const b=document.createElement('button');b.textContent=e;b.onclick=()=>insertEmoji(e);bar.appendChild(b);});}
+function toggleEmoji(target){emojiTarget=target;const bar=$('#emojibar');bar.classList.toggle('hide');}
+function insertEmoji(e){const el=$(emojiTarget);if(!el)return;el.value+=e;el.focus();if(el.id==='text')autosize();}
+
+/* ---------- sessions / tabs ---------- */
+function newSession(name,room,key){
+  const S={id:'t'+Math.random().toString(36).slice(2,8),room,name,key,ws:null,sentEls:{},unread:0,peers:[],connected:false,ttl:0,lastTypingSent:0,typingTimer:null,safety:''};
+  S.msgsEl=document.createElement('div');S.msgsEl.className='msgs hide';$('#msgwrap').appendChild(S.msgsEl);
+  S.tabBtn=document.createElement('button');S.tabBtn.className='tab';
+  S.tabBtn.innerHTML='<span class="nm"></span><span class="badge hide">0</span><span class="x">✕</span>';
+  S.tabBtn.querySelector('.nm').textContent=room;
+  S.tabBtn.onclick=e=>{if(e.target.classList.contains('x'))closeTab(S);else switchTo(S);};
+  $('#addTab').before(S.tabBtn);
+  return S;
 }
-function openWS(){
+function updateTab(S){const b=S.tabBtn.querySelector('.badge');if(S.unread>0&&S!==active){b.textContent=S.unread;b.classList.remove('hide');}else b.classList.add('hide');}
+function updateHeader(){if(!active)return;$('#h-room').textContent=active.room;const on=active.peers.length>1;
+  $('#h-status').textContent=active.connected?(on?'encrypted · '+active.peers.length+' online':'waiting for others…'):'connecting…';
+  $('#h-dot').style.background=active.connected?(on?'var(--green)':'var(--amber)'):'var(--red)';
+  $('#btnVideo').disabled=!on;$('#btnVoice').disabled=!on;}
+function updateOnline(){const bar=$('#online');if(!active){bar.classList.add('hide');return;}bar.classList.remove('hide');bar.innerHTML='';
+  const list=active.peers.length?active.peers:[active.name];
+  list.forEach(n=>{const c=document.createElement('span');c.className='uchip';c.innerHTML='<span class="d"></span>';c.append(n===active.name?n+' (you)':n);bar.appendChild(c);});}
+function switchTo(S){active=S;tabs.forEach(x=>{x.msgsEl.classList.toggle('hide',x!==S||feedOpen);x.tabBtn.classList.toggle('on',x===S);});
+  S.unread=0;updateTab(S);updateHeader();updateOnline();$('#safetyCode').textContent=S.safety;$('#ttlSel').value=String(S.ttl);
+  if(feedOpen)fetchFeed();$('#text').focus();}
+function closeTab(S){try{if(S.ws){S.ws.onclose=null;S.ws.close();}}catch(e){}
+  if(callS===S)endCall();
+  S.msgsEl.remove();S.tabBtn.remove();tabs=tabs.filter(x=>x!==S);
+  if(!tabs.length){location.reload();return;}
+  if(active===S)switchTo(tabs[0]);}
+
+async function openRoom(name,room,pass){
+  const key=await deriveKey(pass,room);const S=newSession(name,room,key);
+  S.safety=await safetyCode(pass,room);
+  let hist=pruneExpired(loadHist(room));saveHist(room,hist);
+  for(const e of hist){try{renderMsg(S,await decEnv(key,e),e.mine,e.t);}catch(err){}}
+  if(hist.length)sysIn(S,'— saved messages above —');
+  tabs.push(S);openWS(S);switchTo(S);
+}
+function openWS(S){
   const proto=location.protocol==='https:'?'wss':'ws';
-  ws=new WebSocket(proto+'://'+location.host+'/ws');
-  ws.onopen=()=>{setStatus('securing…','var(--amber)');ws.send(JSON.stringify({type:'join',room,name:myName}));};
-  ws.onclose=()=>{setStatus('reconnecting…','var(--red)');peersOnline(false);setTimeout(openWS,2000);};
-  ws.onerror=()=>{};
-  ws.onmessage=onWsMessage;
+  S.ws=new WebSocket(proto+'://'+location.host+'/ws');
+  S.ws.onopen=()=>{S.connected=true;if(active===S)updateHeader();S.ws.send(JSON.stringify({type:'join',room:S.room,name:S.name}));};
+  S.ws.onclose=()=>{S.connected=false;if(active===S)updateHeader();if(tabs.includes(S))setTimeout(()=>{if(tabs.includes(S))openWS(S);},2000);};
+  S.ws.onerror=()=>{};
+  S.ws.onmessage=ev=>onWsMessage(S,ev);
 }
-async function onWsMessage(ev){
+async function onWsMessage(S,ev){
   let d;try{d=JSON.parse(ev.data);}catch(e){return;}
-  if(d.type==='joined'){const on=d.count>1;setStatus(on?'friend online — encrypted':'waiting for your friend…',on?'var(--green)':'var(--amber)');peersOnline(on);return;}
-  if(d.type==='presence'){
-    if(d.event==='joined') sys((d.name||'Friend')+' joined');
-    if(d.event==='left'){ sys((d.name||'Friend')+' left'); if(callActive) endCall(false); }
-    const on=d.count>1;setStatus(on?'friend online — encrypted':'waiting for your friend…',on?'var(--green)':'var(--amber)');peersOnline(on);return;}
-  if(d.type==='error'){sys('Server: '+d.error);return;}
-  if(d.type==='rtc'){ try{await onSignal(await decEnv(d));}catch(e){} return; }
-  // encrypted app messages
-  let inner;try{inner=await decEnv(d);}catch(e){ if(d.type==='msg'||d.type==='file') warn(true,'⚠ A message couldn\'t be decrypted — your passphrases don\'t match.'); return; }
-  warn(false);
-  if(d.type==='typing'){ showTyping(inner.name); return; }
-  if(d.type==='ack'){ setTick(inner.id,'delivered'); return; }
-  if(d.type==='read'){ setTick(inner.id,'read'); return; }
+  if(d.type==='joined'||d.type==='presence'){
+    S.peers=d.users||[];S.connected=true;
+    if(d.type==='presence'&&d.event==='joined')sysIn(S,(d.name||'Someone')+' joined');
+    if(d.type==='presence'&&d.event==='left'){sysIn(S,(d.name||'Someone')+' left');if(callS===S&&callActive)endCall(false);}
+    if(active===S){updateHeader();updateOnline();}
+    return;
+  }
+  if(d.type==='error'){sysIn(S,'Server: '+d.error);return;}
+  if(d.type==='feedping'){if(active===S&&feedOpen)fetchFeed();return;}
+  if(d.type==='rtc'){try{await onSignal(S,await decEnv(S.key,d));}catch(e){}return;}
+  let inner;try{inner=await decEnv(S.key,d);}catch(e){if((d.type==='msg'||d.type==='file')&&active===S)warn(true,'⚠ A message couldn\'t be decrypted — passphrases don\'t match.');return;}
+  if(active===S)warn(false);
+  if(d.type==='typing'){if(active===S)showTyping(inner.name);return;}
+  if(d.type==='ack'){setTick(S,inner.id,'delivered');return;}
+  if(d.type==='read'){setTick(S,inner.id,'read');return;}
   if(d.type==='msg'||d.type==='file'){
-    hideTyping();
-    renderMsg(inner,false,d._t);
-    pushHist({type:d.type,iv:d.iv,ct:d.ct,mine:false,t:d._t||Date.now(),exp:inner.exp});
-    if(inner.id) sendEnc('ack',{id:inner.id});
-    if(document.hidden) notify(inner);
-    if(!document.hidden && inner.id) sendEnc('read',{id:inner.id});
+    if(active===S)hideTyping();
+    renderMsg(S,inner,false,d._t);
+    pushHist(S.room,{type:d.type,iv:d.iv,ct:d.ct,mine:false,t:d._t||Date.now(),exp:inner.exp});
+    if(S!==active||feedOpen||document.hidden){S.unread++;updateTab(S);}
+    if(inner.id)sendEncTo(S,'ack',{id:inner.id});
+    if(document.hidden)notify(S,inner);
+    else if(S===active&&!feedOpen&&inner.id)sendEncTo(S,'read',{id:inner.id});
   }
 }
-async function sendEnc(type,inner){ if(!ws||ws.readyState!==1)return null; const env=await encObj(inner); env.type=type; ws.send(JSON.stringify(env)); return env; }
+async function sendEncTo(S,type,inner){if(!S||!S.ws||S.ws.readyState!==1)return null;const env=await encObj(S.key,inner);env.type=type;S.ws.send(JSON.stringify(env));return env;}
 
-async function sendText(){
-  const t=$('#text').value.trim();if(!t||!ws||ws.readyState!==1)return;
-  const id=Math.random().toString(36).slice(2);
-  const inner={k:'text',text:t,name:myName,id}; if(ttl)inner.exp=Date.now()+ttl;
-  const env=await encObj(inner);env.type='msg';ws.send(JSON.stringify(env));
-  renderMsg(inner,true,Date.now());
-  pushHist({type:'msg',iv:env.iv,ct:env.ct,mine:true,t:Date.now(),exp:inner.exp});
-  $('#text').value='';autosize();
+/* ---------- render chat ---------- */
+function renderMsg(S,inner,mine,t){
+  const d=document.createElement('div');d.className='msg '+(mine?'me':'them');
+  let html=(mine?'':'<div class="who"></div>')+'<div class="bd"></div><div class="meta"><span class="tm"></span>'+(mine?'<span class="tick">✓</span>':'')+'</div>';
+  d.innerHTML=html;
+  if(!mine)d.querySelector('.who').textContent=inner.name||'friend';
+  const bd=d.querySelector('.bd');
+  if(inner.k==='file'){
+    if((inner.mime||'').startsWith('image/')){const img=document.createElement('img');img.src='data:'+inner.mime+';base64,'+inner.data;img.onclick=()=>window.open(img.src,'_blank');bd.appendChild(img);}
+    else{const a=document.createElement('a');a.className='file';a.href='data:'+(inner.mime||'application/octet-stream')+';base64,'+inner.data;a.download=inner.fname||'file';a.textContent='📄 '+(inner.fname||'file');bd.appendChild(a);}
+  }else bd.textContent=inner.text||'';
+  d.querySelector('.tm').textContent=new Date(t||Date.now()).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  S.msgsEl.appendChild(d);S.msgsEl.scrollTop=S.msgsEl.scrollHeight;
+  if(mine&&inner.id)S.sentEls[inner.id]=d;
+  if(inner.exp){const ms=inner.exp-Date.now();setTimeout(()=>d.remove(),Math.max(0,ms));}
 }
-async function sendFile(file){
-  if(!file)return; if(file.size>10*1024*1024){alert('File too big (max 10 MB).');return;}
-  const buf=await file.arrayBuffer();
-  const id=Math.random().toString(36).slice(2);
-  const inner={k:'file',fname:file.name,mime:file.type||'application/octet-stream',data:b64(buf),name:myName,id};
-  if(ttl)inner.exp=Date.now()+ttl;
-  const env=await encObj(inner);env.type='file';ws.send(JSON.stringify(env));
-  renderMsg(inner,true,Date.now());
-  pushHist({type:'file',iv:env.iv,ct:env.ct,mine:true,t:Date.now(),exp:inner.exp});
-}
+function setTick(S,id,st){const d=S.sentEls[id];if(!d)return;const t=d.querySelector('.tick');if(!t)return;t.textContent='✓✓';t.className='tick'+(st==='read'?' read':'');}
+function sysIn(S,t){const d=document.createElement('div');d.className='sys';d.textContent=t;S.msgsEl.appendChild(d);S.msgsEl.scrollTop=S.msgsEl.scrollHeight;}
+function warn(show,txt){const w=$('#warn');if(show){w.textContent=txt;w.classList.remove('hide');}else w.classList.add('hide');}
+
+async function sendText(){const S=active;if(!S)return;const t=$('#text').value.trim();if(!t||!S.ws||S.ws.readyState!==1)return;
+  const id=Math.random().toString(36).slice(2);const inner={k:'text',text:t,name:S.name,id};if(S.ttl)inner.exp=Date.now()+S.ttl;
+  const env=await encObj(S.key,inner);env.type='msg';S.ws.send(JSON.stringify(env));
+  renderMsg(S,inner,true,Date.now());pushHist(S.room,{type:'msg',iv:env.iv,ct:env.ct,mine:true,t:Date.now(),exp:inner.exp});
+  $('#text').value='';autosize();}
+async function sendFile(file){const S=active;if(!S||!file)return;if(file.size>10*1024*1024){alert('File too big (max 10 MB).');return;}
+  const buf=await file.arrayBuffer();const id=Math.random().toString(36).slice(2);
+  const inner={k:'file',fname:file.name,mime:file.type||'application/octet-stream',data:b64(buf),name:S.name,id};if(S.ttl)inner.exp=Date.now()+S.ttl;
+  const env=await encObj(S.key,inner);env.type='file';S.ws.send(JSON.stringify(env));
+  renderMsg(S,inner,true,Date.now());pushHist(S.room,{type:'file',iv:env.iv,ct:env.ct,mine:true,t:Date.now(),exp:inner.exp});}
 function autosize(){const t=$('#text');t.style.height='auto';t.style.height=Math.min(120,t.scrollHeight)+'px';}
-
-/* ---------- typing ---------- */
-let typingTimer=null,lastTypingSent=0;
-function onType(){const now=Date.now();if(now-lastTypingSent>2000){lastTypingSent=now;sendEnc('typing',{name:myName});}}
-function showTyping(name){$('#typing').textContent=(name||'Friend')+' is typing…';$('#typing').classList.remove('hide');clearTimeout(typingTimer);typingTimer=setTimeout(hideTyping,3500);}
+function onType(){const S=active;if(!S)return;const now=Date.now();if(now-S.lastTypingSent>2000){S.lastTypingSent=now;sendEncTo(S,'typing',{name:S.name});}}
+function showTyping(name){$('#typing').textContent=(name||'Friend')+' is typing…';$('#typing').classList.remove('hide');clearTimeout(window._tt);window._tt=setTimeout(hideTyping,3500);}
 function hideTyping(){$('#typing').classList.add('hide');}
+function notify(S,inner){try{if('Notification'in window&&Notification.permission==='granted'){const body=inner.k==='file'?'Sent a file':(inner.text||'New message');new Notification('CipherPie · '+S.room+' — '+(inner.name||'Friend'),{body,icon:'/icon.svg'});}}catch(e){}}
 
-/* ---------- notifications ---------- */
-function requestNotif(){try{if('Notification'in window&&Notification.permission==='default'){/* ask on first enable */}}catch(e){}}
-function notify(inner){try{if('Notification'in window&&Notification.permission==='granted'){
-  const body=inner.k==='file'?'Sent a file':'New encrypted message';
-  new Notification('CipherPie — '+(inner.name||'Friend'),{body,icon:'/icon.svg'});}}catch(e){}}
+/* ===================== FEED ===================== */
+let feedPoll=null, myReacts={};
+function toggleFeedView(){feedOpen=!feedOpen;$('#feedToggle').classList.toggle('on',feedOpen);
+  $('#msgwrap').classList.toggle('hide',feedOpen);$('#bar').classList.toggle('hide',feedOpen);$('#typing').classList.add('hide');
+  $('#emojibar').classList.add('hide');
+  $('#feedview').classList.toggle('hide',!feedOpen);
+  if(active)active.msgsEl.classList.toggle('hide',feedOpen);
+  if(feedOpen){fetchFeed();feedPoll=setInterval(()=>{if(feedOpen&&!document.hidden)fetchFeed();},8000);}
+  else{clearInterval(feedPoll);feedPoll=null;}
+}
+async function fetchFeed(){const S=active;if(!S)return;
+  let items=[];
+  try{const r=await fetch('/feed?room='+encodeURIComponent(S.room));items=(await r.json()).items||[];}catch(e){$('#feedlist').innerHTML='<div class="feedempty">Couldn\'t reach the feed — check your connection.</div>';return;}
+  const posts=new Map();
+  for(const it of items){let inner;try{inner=await decEnv(S.key,it);}catch(e){continue;}
+    if(inner.k==='post')posts.set(inner.id,{id:inner.id,text:inner.text,name:inner.name,t:it._t,comments:[],reacts:{}});
+    else if(inner.k==='comment'){const p=posts.get(inner.postId);if(p)p.comments.push({name:inner.name,text:inner.text,t:it._t});}
+    else if(inner.k==='react'){const p=posts.get(inner.postId);if(p)p.reacts[inner.name]=inner.val;}
+  }
+  renderFeed([...posts.values()].sort((a,b)=>b.t-a.t));
+}
+function renderFeed(posts){const L=$('#feedlist');L.innerHTML='';
+  if(!posts.length){L.innerHTML='<div class="feedempty">No posts yet — be the first to post to the room. 📰</div>';return;}
+  for(const p of posts){
+    let up=0,down=0,mine=0;for(const n in p.reacts){if(p.reacts[n]===1)up++;else if(p.reacts[n]===-1)down++;}
+    if(active&&p.reacts[active.name])mine=p.reacts[active.name];
+    const el=document.createElement('div');el.className='post';
+    el.innerHTML='<div class="ph"><span class="pn"></span><span class="pt"></span></div><div class="ptext"></div>'+
+      '<div class="pacts"><button class="pbtn up">👍 <span class="uc">'+up+'</span></button><button class="pbtn down">👎 <span class="dc">'+down+'</span></button><button class="pbtn cbtn">💬 '+p.comments.length+'</button></div>'+
+      '<div class="comments hide"></div>';
+    el.querySelector('.pn').textContent=p.name||'friend';
+    el.querySelector('.pt').textContent=new Date(p.t).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+    el.querySelector('.ptext').textContent=p.text||'';
+    if(mine===1)el.querySelector('.up').classList.add('on');if(mine===-1)el.querySelector('.down').classList.add('on');
+    el.querySelector('.up').onclick=()=>reactFeed(p.id,mine===1?0:1);
+    el.querySelector('.down').onclick=()=>reactFeed(p.id,mine===-1?0:-1);
+    const cwrap=el.querySelector('.comments');
+    el.querySelector('.cbtn').onclick=()=>{cwrap.classList.toggle('hide');};
+    for(const c of p.comments){const cd=document.createElement('div');cd.className='cmt';cd.innerHTML='<span class="cn"></span> ';cd.querySelector('.cn').textContent=(c.name||'friend')+':';cd.append(c.text);cwrap.appendChild(cd);}
+    const row=document.createElement('div');row.className='caddrow';
+    const ci=document.createElement('input');ci.placeholder='Add a comment…';
+    const cb=document.createElement('button');cb.className='pbtn';cb.textContent='Send';
+    cb.onclick=()=>{const v=ci.value.trim();if(v){commentFeed(p.id,v);ci.value='';}};
+    ci.addEventListener('keydown',e=>{if(e.key==='Enter')cb.click();});
+    row.appendChild(ci);row.appendChild(cb);cwrap.appendChild(row);
+    L.appendChild(el);
+  }
+}
+async function feedSend(inner){const S=active;if(!S)return false;
+  try{const item=await encObj(S.key,inner);const r=await fetch('/feed',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({room:S.room,item})});
+    if(!r.ok)return false;sendEncTo(S,'feedping',{});return true;}catch(e){return false;}
+}
+async function postFeed(){const S=active;if(!S)return;const t=$('#feedText').value.trim();if(!t)return;
+  $('#feedText').value='';
+  const ok=await feedSend({k:'post',id:Math.random().toString(36).slice(2),text:t,name:S.name});
+  if(ok)fetchFeed();else alert('Could not post — check your connection.');
+}
+async function reactFeed(postId,val){await feedSend({k:'react',postId,val,name:active.name});fetchFeed();}
+async function commentFeed(postId,text){await feedSend({k:'comment',postId,text,name:active.name});fetchFeed();}
 
 /* ===================== CALLING ===================== */
 const ICE=[
   {urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun2.l.google.com:19302','stun:stun.cloudflare.com:3478']},
   {urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turns:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'}
-  /* For rock-solid cross-network calls, add your free Metered key here:
-     {urls:'turn:standard.relay.metered.ca:80',username:'YOUR_USER',credential:'YOUR_PASS'} */
 ];
-let pc=null,localStream=null,callActive=false,wantVideo=true,pendingOffer=null,pendingCands=[],camTrack=null;
+let pc=null,localStream=null,callActive=false,wantVideo=true,pendingOffer=null,pendingCands=[],camTrack=null,callS=null;
 async function getMedia(video){return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:video?{facingMode:'user'}:false});}
-function makePC(){
-  const p=new RTCPeerConnection({iceServers:ICE});
+function makePC(){const p=new RTCPeerConnection({iceServers:ICE});
   p.onicecandidate=e=>{if(e.candidate)sendSignal('ice',{cand:e.candidate});};
-  p.ontrack=e=>{const st=e.streams[0];$('#remoteV').srcObject=st;const ra=$('#remoteA');ra.srcObject=st;ra.play().catch(()=>{});$('#remoteV').play().catch(()=>{});$('#callState').textContent='connected 🔒';};
-  p.onconnectionstatechange=()=>{const s=p.connectionState;
-    if(s==='connected')$('#callState').textContent='connected 🔒';
-    else if(s==='connecting')$('#callState').textContent='connecting…';
-    else if((s==='failed'||s==='closed')&&callActive)endCall(false);};
-  return p;
-}
-async function sendSignal(sub,extra){await sendEnc('rtc',Object.assign({sub,name:myName},extra||{}));}
+  p.ontrack=e=>{stopRing();const st=e.streams[0];$('#remoteV').srcObject=st;const ra=$('#remoteA');ra.srcObject=st;ra.play().catch(()=>{});$('#remoteV').play().catch(()=>{});$('#callState').textContent='connected 🔒';};
+  p.onconnectionstatechange=()=>{const s=p.connectionState;if(s==='connected')$('#callState').textContent='connected 🔒';else if(s==='connecting')$('#callState').textContent='connecting…';else if((s==='failed'||s==='closed')&&callActive)endCall(false);};
+  return p;}
+async function sendSignal(sub,extra){if(callS)await sendEncTo(callS,'rtc',Object.assign({sub,name:callS.name},extra||{}));}
 function showCallUI(name,video){$('#call').classList.remove('hide');$('#callName').textContent=name||'Friend';$('#callState').textContent='connecting…';
   $('#voiceBadge').classList.toggle('hide',video);$('#localV').classList.toggle('hide',!video);$('#ccCam').classList.toggle('hide',!video);$('#ccScreen').classList.toggle('hide',!video);}
-async function startCall(video){
-  if(callActive||$('#btnVideo').disabled)return;wantVideo=video;callActive=true;
-  try{localStream=await getMedia(video);}catch(e){callActive=false;alert('Could not access your '+(video?'camera/mic':'microphone')+'.');return;}
-  camTrack=localStream.getVideoTracks()[0]||null;
-  showCallUI('Friend',video);$('#localV').srcObject=localStream;
+async function startCall(video){if(callActive||!active||$('#btnVideo').disabled)return;callS=active;wantVideo=video;callActive=true;
+  try{localStream=await getMedia(video);}catch(e){callActive=false;callS=null;alert('Could not access your '+(video?'camera/mic':'microphone')+'.');return;}
+  camTrack=localStream.getVideoTracks()[0]||null;showCallUI('Friend',video);$('#localV').srcObject=localStream;
   pc=makePC();localStream.getTracks().forEach(t=>pc.addTrack(t,localStream));
   const offer=await pc.createOffer();await pc.setLocalDescription(offer);
-  await sendSignal('offer',{sdp:pc.localDescription,video});$('#callState').textContent='ringing…';
+  await sendSignal('offer',{sdp:pc.localDescription,video});$('#callState').textContent='ringing…';startRing();}
+async function onSignal(S,p){
+  if(p.sub==='offer'){if(callActive){await sendEncTo(S,'rtc',{sub:'busy',name:S.name});return;}pendingOffer={S,p};wantVideo=!!p.video;
+    $('#inName').textContent=(p.name||'Friend')+' · '+S.room;$('#inKind').textContent=p.video?'Incoming video call…':'Incoming voice call…';$('#incoming').classList.remove('hide');startRing();try{navigator.vibrate&&navigator.vibrate([500,300,500,300,500]);}catch(e){}return;}
+  if(p.sub==='answer'){if(pc&&callS===S){stopRing();await pc.setRemoteDescription(p.sdp);}return;}
+  if(p.sub==='ice'){if(pc&&callS===S&&pc.remoteDescription&&pc.remoteDescription.type){try{await pc.addIceCandidate(p.cand);}catch(e){}}else if(pendingOffer&&pendingOffer.S===S)pendingCands.push(p.cand);return;}
+  if(p.sub==='bye'){if((callS===S)||(pendingOffer&&pendingOffer.S===S))endCall(false);return;}
+  if(p.sub==='busy'){if(callS===S){$('#callState').textContent='busy';setTimeout(()=>endCall(false),1500);}return;}
 }
-async function onSignal(p){
-  if(p.sub==='offer'){ if(callActive){await sendSignal('busy');return;} pendingOffer=p;wantVideo=!!p.video;
-    $('#inName').textContent=p.name||'Friend';$('#inKind').textContent=p.video?'Incoming video call…':'Incoming voice call…';$('#incoming').classList.remove('hide');}
-  else if(p.sub==='answer'){ if(pc)await pc.setRemoteDescription(p.sdp); }
-  else if(p.sub==='ice'){ if(pc&&pc.remoteDescription&&pc.remoteDescription.type){try{await pc.addIceCandidate(p.cand);}catch(e){}}else pendingCands.push(p.cand); }
-  else if(p.sub==='bye'){ endCall(false); }
-  else if(p.sub==='busy'){ $('#callState').textContent='friend is busy';setTimeout(()=>endCall(false),1500); }
-}
-async function acceptCall(){
-  $('#incoming').classList.add('hide');if(!pendingOffer)return;
-  const off=pendingOffer;pendingOffer=null;callActive=true;wantVideo=!!off.video;
-  try{localStream=await getMedia(off.video);}catch(e){callActive=false;await sendSignal('bye');alert('Could not access your camera/mic.');return;}
-  camTrack=localStream.getVideoTracks()[0]||null;
-  showCallUI(off.name,off.video);$('#localV').srcObject=localStream;
+async function acceptCall(){$('#incoming').classList.add('hide');stopRing();if(!pendingOffer)return;
+  const {S,p}=pendingOffer;pendingOffer=null;callS=S;callActive=true;wantVideo=!!p.video;switchTo(S);
+  try{localStream=await getMedia(p.video);}catch(e){callActive=false;callS=null;await sendEncTo(S,'rtc',{sub:'bye',name:S.name});alert('Could not access your camera/mic.');return;}
+  camTrack=localStream.getVideoTracks()[0]||null;showCallUI(p.name,p.video);$('#localV').srcObject=localStream;
   pc=makePC();localStream.getTracks().forEach(t=>pc.addTrack(t,localStream));
-  await pc.setRemoteDescription(off.sdp);
-  for(const c of pendingCands){try{await pc.addIceCandidate(c);}catch(e){}}pendingCands=[];
-  const ans=await pc.createAnswer();await pc.setLocalDescription(ans);await sendSignal('answer',{sdp:pc.localDescription});
-}
-function declineCall(){$('#incoming').classList.add('hide');pendingOffer=null;sendSignal('bye');}
-function endCall(tell){
-  if(tell!==false)sendSignal('bye');
-  callActive=false;pendingOffer=null;pendingCands=[];
-  if(pc){try{pc.close();}catch(e){}pc=null;}
-  if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null;}
-  camTrack=null;$('#remoteV').srcObject=null;$('#remoteA').srcObject=null;$('#localV').srcObject=null;
-  $('#call').classList.add('hide');$('#incoming').classList.add('hide');
-}
+  await pc.setRemoteDescription(p.sdp);for(const c of pendingCands){try{await pc.addIceCandidate(c);}catch(e){}}pendingCands=[];
+  const ans=await pc.createAnswer();await pc.setLocalDescription(ans);await sendSignal('answer',{sdp:pc.localDescription});}
+function declineCall(){$('#incoming').classList.add('hide');stopRing();if(pendingOffer)sendEncTo(pendingOffer.S,'rtc',{sub:'bye',name:pendingOffer.S.name});pendingOffer=null;}
+function endCall(tell){stopRing();if(tell!==false)sendSignal('bye');callActive=false;pendingOffer=null;pendingCands=[];
+  if(pc){try{pc.close();}catch(e){}pc=null;}if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null;}
+  camTrack=null;callS=null;$('#remoteV').srcObject=null;$('#remoteA').srcObject=null;$('#localV').srcObject=null;$('#call').classList.add('hide');$('#incoming').classList.add('hide');}
 function toggleMic(){if(!localStream)return;const a=localStream.getAudioTracks()[0];if(!a)return;a.enabled=!a.enabled;$('#ccMic').classList.toggle('off',!a.enabled);$('#ccMic').textContent=a.enabled?'🎙️':'🔇';}
 function toggleCam(){if(!localStream)return;const v=localStream.getVideoTracks()[0];if(!v)return;v.enabled=!v.enabled;$('#ccCam').classList.toggle('off',!v.enabled);$('#ccCam').textContent=v.enabled?'🎥':'🚫';}
-async function shareScreen(){
-  if(!pc)return;
-  try{
-    const ds=await navigator.mediaDevices.getDisplayMedia({video:true});
-    const track=ds.getVideoTracks()[0];
-    const sender=pc.getSenders().find(s=>s.track&&s.track.kind==='video');
-    if(sender)await sender.replaceTrack(track);
-    $('#localV').srcObject=ds;$('#ccScreen').classList.add('off');
-    track.onended=async()=>{ if(sender&&camTrack)await sender.replaceTrack(camTrack); $('#localV').srcObject=localStream;$('#ccScreen').classList.remove('off'); };
-  }catch(e){}
-}
+async function shareScreen(){if(!pc)return;try{const ds=await navigator.mediaDevices.getDisplayMedia({video:true});const track=ds.getVideoTracks()[0];
+  const sender=pc.getSenders().find(s=>s.track&&s.track.kind==='video');if(sender)await sender.replaceTrack(track);
+  $('#localV').srcObject=ds;$('#ccScreen').classList.add('off');
+  track.onended=async()=>{if(sender&&camTrack)await sender.replaceTrack(camTrack);$('#localV').srcObject=localStream;$('#ccScreen').classList.remove('off');};}catch(e){}}
 
-/* ---------- menu / settings ---------- */
+/* ---------- menu / share / pin ---------- */
 function openMenu(){$('#menu').classList.remove('hide');}
 function closeMenu(){$('#menu').classList.add('hide');}
-async function showShare(){
-  const url=location.origin+'/?room='+encodeURIComponent(room);
-  $('#inviteLink').textContent=url;$('#shareArea').classList.remove('hide');
-  const box=$('#qrbox');box.innerHTML='';
-  try{
-    if(!window.QRCode){await new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';s.onload=res;s.onerror=rej;document.head.appendChild(s);});}
-    new QRCode(box,{text:url,width:180,height:180});
-  }catch(e){box.innerHTML='<div style="color:#333;font-size:12px;padding:20px">QR needs a connection — use the link below.</div>';}
-}
-
-/* ---------- PIN ---------- */
+async function showShare(){if(!active)return;const url=location.origin+'/?room='+encodeURIComponent(active.room);
+  $('#inviteLink').textContent=url;$('#shareArea').classList.remove('hide');const box=$('#qrbox');box.innerHTML='';
+  try{if(!window.QRCode){await new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';s.onload=res;s.onerror=rej;document.head.appendChild(s);});}new QRCode(box,{text:url,width:180,height:180});}
+  catch(e){box.innerHTML='<div style="color:#333;font-size:12px;padding:20px">QR needs a connection — use the link below.</div>';}}
 function pinSet(){return localStorage.getItem('cp.pinhash');}
-async function checkPin(){
-  if(pinSet()){ $('#pinlock').classList.remove('hide'); $('#pinInput').focus(); }
-  else showSetup();
-}
-function showSetup(){$('#pinlock').classList.add('hide');$('#setup').classList.remove('hide');}
+function checkPin(){if(pinSet()){$('#pinlock').classList.remove('hide');$('#pinInput').focus();}else showSetup(false);}
+function showSetup(adding){addingMode=adding;$('#pinlock').classList.add('hide');$('#setup').classList.remove('hide');
+  $('#setupCancel').classList.toggle('hide',!adding||!tabs.length);if(adding){$('#i-room').value='';$('#i-pass').value='';}}
+function showChat(){$('#setup').classList.add('hide');['#hdr','#tabs','#online','#msgwrap'].forEach(s=>$(s).classList.remove('hide'));
+  if(!feedOpen)$('#bar').classList.remove('hide');}
 
 /* ---------- events ---------- */
-$('#connect').onclick=connect;
+$('#connect').onclick=async()=>{const name=($('#i-name').value||'friend').trim().slice(0,40);const room=($('#i-room').value||'').trim().slice(0,64);const pass=$('#i-pass').value;
+  if(!room||!pass){alert('Enter a room name and passphrase.');return;}if(!crypto.subtle){alert('Open the page over https for secure crypto.');return;}
+  try{localStorage.setItem('cp.name',name);localStorage.setItem('cp.room',room);}catch(e){}ensureAudio();
+  await openRoom(name,room,pass);showChat();requestNotifSilent();};
+$('#setupCancel').onclick=()=>{$('#setup').classList.add('hide');showChat();};
+$('#addTab').onclick=()=>showSetup(true);
 $('#send').onclick=sendText;
 $('#text').addEventListener('input',()=>{autosize();onType();});
 $('#text').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendText();}});
 $('#attach').onclick=()=>$('#fileInput').click();
-$('#fileInput').onchange=e=>{const f=e.target.files[0];sendFile(f);e.target.value='';};
-$('#leave').onclick=()=>{if(callActive)endCall();if(ws){ws.onclose=null;ws.close();}location.reload();};
-$('#btnVideo').onclick=()=>startCall(true);
-$('#btnVoice').onclick=()=>startCall(false);
+$('#fileInput').onchange=e=>{sendFile(e.target.files[0]);e.target.value='';};
+$('#emojiBtn').onclick=()=>toggleEmoji('#text');
+$('#feedEmoji').onclick=()=>toggleEmoji('#feedText');
+$('#feedToggle').onclick=toggleFeedView;
+$('#feedPost').onclick=postFeed;
+$('#feedText').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();postFeed();}});
+$('#leave').onclick=()=>{if(active)closeTab(active);};
+$('#btnVideo').onclick=()=>startCall(true);$('#btnVoice').onclick=()=>startCall(false);
 $('#ccMic').onclick=toggleMic;$('#ccCam').onclick=toggleCam;$('#ccScreen').onclick=shareScreen;$('#ccHang').onclick=()=>endCall();
 $('#vol').oninput=e=>{const v=(+e.target.value)/100;const a=$('#remoteA');if(a)a.volume=v;$('#volwrap').firstChild.textContent=v===0?'🔇':'🔊';};
 $('#inAccept').onclick=acceptCall;$('#inDecline').onclick=declineCall;
-$('#menuBtn').onclick=openMenu;$('#menuClose').onclick=closeMenu;
-$('#menu').addEventListener('click',e=>{if(e.target.id==='menu')closeMenu();});
-$('#ttlSel').onchange=e=>{ttl=parseInt(e.target.value,10)||0;};
+$('#menuBtn').onclick=openMenu;$('#menuClose').onclick=closeMenu;$('#menu').addEventListener('click',e=>{if(e.target.id==='menu')closeMenu();});
+$('#ttlSel').onchange=e=>{if(active)active.ttl=parseInt(e.target.value,10)||0;};
 $('#shareBtn').onclick=showShare;
-$('#clearBtn').onclick=()=>{if(confirm('Delete saved messages on this device?')){localStorage.removeItem(histKey());document.querySelectorAll('#msgs .msg,#msgs .sys').forEach(n=>n.remove());closeMenu();}};
+$('#clearBtn').onclick=()=>{if(active&&confirm('Delete saved messages for this room on this device?')){localStorage.removeItem(histKey(active.room));active.msgsEl.innerHTML='';closeMenu();}};
 $('#notifBtn').onclick=async()=>{try{const p=await Notification.requestPermission();$('#notifBtn').textContent=p==='granted'?'On':'Blocked';}catch(e){}};
 $('#setPinBtn').onclick=()=>{$('#pinSet').classList.remove('hide');$('#pinNew').focus();};
 $('#pinCancel').onclick=()=>$('#pinSet').classList.add('hide');
 $('#pinSave').onclick=async()=>{const v=$('#pinNew').value.trim();if(v)localStorage.setItem('cp.pinhash',await sha256hex('cp|'+v));else localStorage.removeItem('cp.pinhash');$('#pinNew').value='';$('#pinSet').classList.add('hide');alert(v?'PIN set.':'PIN removed.');};
-$('#pinUnlock').onclick=async()=>{const v=$('#pinInput').value.trim();if(await sha256hex('cp|'+v)===pinSet()){showSetup();}else{alert('Wrong PIN.');$('#pinInput').value='';}};
+$('#pinUnlock').onclick=async()=>{const v=$('#pinInput').value.trim();if(await sha256hex('cp|'+v)===pinSet())showSetup(false);else{alert('Wrong PIN.');$('#pinInput').value='';}};
 $('#pinInput').addEventListener('keydown',e=>{if(e.key==='Enter')$('#pinUnlock').click();});
-document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ /* mark visible; reads handled on receipt */ } });
+function requestNotifSilent(){}
 
-/* prefill from storage + invite link */
-try{$('#i-name').value=localStorage.getItem('cp.name')||'';
-  const q=new URLSearchParams(location.search);const qr=q.get('room');
-  $('#i-room').value=qr?decodeURIComponent(qr):(localStorage.getItem('cp.room')||'');}catch(e){}
+try{$('#i-name').value=localStorage.getItem('cp.name')||'';const q=new URLSearchParams(location.search);const qr=q.get('room');$('#i-room').value=qr?decodeURIComponent(qr):(localStorage.getItem('cp.room')||'');}catch(e){}
 if('serviceWorker'in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{});}
-
-/* install-as-app */
 let deferredPrompt=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;$('#installBtn').classList.remove('hide');});
 $('#installBtn').onclick=async()=>{if(!deferredPrompt){alert('To install: on iPhone tap Share → Add to Home Screen; on desktop use the install icon in the address bar.');return;}deferredPrompt.prompt();try{await deferredPrompt.userChoice;}catch(e){}deferredPrompt=null;$('#installBtn').classList.add('hide');};
 window.addEventListener('appinstalled',()=>$('#installBtn').classList.add('hide'));
-
-/* start */
+buildEmoji();
 checkPin();
 </script>
 </body></html>
