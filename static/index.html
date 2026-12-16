@@ -142,6 +142,9 @@ header{background:linear-gradient(180deg, color-mix(in srgb,var(--panel) 90%, #f
 .callbtn{background-image:linear-gradient(160deg, color-mix(in srgb,var(--cyan) 82%, #fff 18%), var(--cyan))}
 .circbtn:active,.go:active,.iconbtn:active,.pbtn:active{transform:translateY(1px)}
 #incoming{box-shadow:var(--shadow)}
+@keyframes cpRise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.msg{animation:cpRise .16s ease both}
+@media (prefers-reduced-motion:reduce){.msg{animation:none}}
 #vol::-moz-range-thumb{width:18px;height:18px;border:0;border-radius:50%;background:#fff;cursor:pointer}
 </style>
 <script>try{var _t=localStorage.getItem('cp.theme');if(_t)document.documentElement.setAttribute('data-theme',_t);}catch(e){}</script></head><body>
@@ -566,7 +569,7 @@ async function showShare(){if(!active)return;const url=location.origin+'/?room='
   $('#inviteLink').textContent=url;$('#shareArea').classList.remove('hide');const box=$('#qrbox');box.innerHTML='';
   try{if(!window.QRCode){await new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';s.onload=res;s.onerror=rej;document.head.appendChild(s);});}new QRCode(box,{text:url,width:180,height:180});}
   catch(e){box.innerHTML='<div style="color:#333;font-size:12px;padding:20px">QR needs a connection — use the link below.</div>';}}
-function applyTheme(t){const ok=['midnight','crimson','matrix','amber','violet'].includes(t)?t:'midnight';document.documentElement.setAttribute('data-theme',ok);try{localStorage.setItem('cp.theme',ok);}catch(e){}const s=$('#themeSel');if(s)s.value=ok;}
+function applyTheme(t){const ok=['midnight','crimson','matrix','amber','violet'].includes(t)?t:'midnight';const r=document.documentElement;r.setAttribute('data-theme',ok);try{localStorage.setItem('cp.theme',ok);}catch(e){}const s=$('#themeSel');if(s)s.value=ok;const m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',getComputedStyle(r).getPropertyValue('--bg').trim()||'#0b1020');}
 function pinSet(){return localStorage.getItem('cp.pinhash');}
 function checkPin(){if(pinSet()){$('#pinlock').classList.remove('hide');$('#pinInput').focus();}else showSetup(false);}
 function showSetup(adding){addingMode=adding;$('#pinlock').classList.add('hide');$('#setup').classList.remove('hide');
