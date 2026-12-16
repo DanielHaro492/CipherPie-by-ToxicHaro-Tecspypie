@@ -118,8 +118,33 @@ header .st{font-size:12px;color:var(--dim)}
 #volwrap{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.16);border-radius:30px;padding:0 14px;height:56px;color:#fff;font-size:20px}
 #vol{-webkit-appearance:none;appearance:none;width:100px;height:6px;border-radius:3px;background:rgba(255,255,255,.35);outline:none}
 #vol::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#fff;cursor:pointer}
+/* ---------- themes ---------- */
+html[data-theme="crimson"]{--bg:#0a0607;--panel:#17090b;--line:#3a1418;--ink:#ff5d5d;--dim:#aa5c60;--cyan:#ff3b3b;--green:#ff5c5c;--red:#ff8a8a;--amber:#ffb35c;--accent:#e02436;}
+html[data-theme="matrix"]{--bg:#040806;--panel:#0c140e;--line:#1d3a26;--ink:#86ffb0;--dim:#4f8f67;--cyan:#22ff88;--green:#22ff88;--red:#ff6b6b;--amber:#ffd257;--accent:#12b85f;}
+html[data-theme="amber"]{--bg:#0a0802;--panel:#161104;--line:#3a2e12;--ink:#ffd591;--dim:#9a7f4a;--cyan:#ffbf3b;--green:#ffcf5a;--red:#ff6b6b;--amber:#ffcc55;--accent:#d99514;}
+html[data-theme="violet"]{--bg:#0a0718;--panel:#15102e;--line:#2e2358;--ink:#ece7ff;--dim:#9a8fd0;--cyan:#b08cff;--green:#7be3b0;--red:#ff6b8a;--amber:#ffcc55;--accent:#7c5cff;}
+/* ---------- depth & glass (layered 3D look) ---------- */
+:root{--shadow:0 12px 34px rgba(0,0,0,.5);--shadow-sm:0 4px 14px rgba(0,0,0,.4);}
+body{background:
+  radial-gradient(1100px 720px at 50% -10%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
+  radial-gradient(900px 620px at 100% 108%, color-mix(in srgb, var(--cyan) 10%, transparent), transparent 70%),
+  var(--bg);background-attachment:fixed;}
+header{background:linear-gradient(180deg, color-mix(in srgb,var(--panel) 90%, #fff 6%), var(--panel));-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:var(--shadow-sm);position:relative;z-index:5}
+.tabbar{box-shadow:var(--shadow-sm);position:relative;z-index:4}
+.tab{box-shadow:var(--shadow-sm);transition:transform .12s ease,box-shadow .12s ease,border-color .12s ease}
+.tab.on{transform:translateY(-1px);box-shadow:0 7px 18px color-mix(in srgb,var(--cyan) 32%, transparent)}
+.msg{box-shadow:var(--shadow-sm)}
+.msg.me{background:linear-gradient(160deg, color-mix(in srgb,var(--accent) 84%, #fff 16%), var(--accent))}
+.post{background:linear-gradient(170deg, color-mix(in srgb,var(--panel) 90%, #fff 7%), var(--panel));box-shadow:var(--shadow)}
+.sheet{box-shadow:var(--shadow);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);background:color-mix(in srgb,var(--panel) 88%, transparent)}
+.circbtn,.iconbtn,.callbtn,.go,.pbtn,.uchip{box-shadow:var(--shadow-sm)}
+#send,.go{background-image:linear-gradient(160deg, color-mix(in srgb,var(--green) 80%, #fff 20%), var(--green))}
+.callbtn{background-image:linear-gradient(160deg, color-mix(in srgb,var(--cyan) 82%, #fff 18%), var(--cyan))}
+.circbtn:active,.go:active,.iconbtn:active,.pbtn:active{transform:translateY(1px)}
+#incoming{box-shadow:var(--shadow)}
 #vol::-moz-range-thumb{width:18px;height:18px;border:0;border-radius:50%;background:#fff;cursor:pointer}
-</style></head><body>
+</style>
+<script>try{var _t=localStorage.getItem('cp.theme');if(_t)document.documentElement.setAttribute('data-theme',_t);}catch(e){}</script></head><body>
 
 <section id="pinlock" class="center hide">
   <div class="logo">🥧🔒</div><h1>DaRkSiDeNeT</h1><p class="sub">Enter your password to unlock the app.</p>
@@ -184,6 +209,8 @@ header .st{font-size:12px;color:var(--dim)}
 <!-- menu -->
 <div id="menu" class="modal hide"><div class="sheet">
   <h3>DaRkSiDeNeT settings</h3>
+  <div class="row"><div><div class="lab">Theme</div><div class="desc">Colour &amp; look of the app</div></div>
+    <select id="themeSel"><option value="midnight">Midnight (default)</option><option value="crimson">Crimson — black &amp; red</option><option value="matrix">Matrix — black &amp; green</option><option value="amber">Amber — black &amp; gold</option><option value="violet">Violet</option></select></div>
   <div class="row"><div><div class="lab">Safety code</div><div class="desc">Compare with your friends to confirm nobody's listening</div></div></div>
   <div class="code" id="safetyCode">…</div>
   <div class="row"><div><div class="lab">Disappearing messages</div><div class="desc">Auto-delete new messages after…</div></div>
@@ -539,6 +566,7 @@ async function showShare(){if(!active)return;const url=location.origin+'/?room='
   $('#inviteLink').textContent=url;$('#shareArea').classList.remove('hide');const box=$('#qrbox');box.innerHTML='';
   try{if(!window.QRCode){await new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';s.onload=res;s.onerror=rej;document.head.appendChild(s);});}new QRCode(box,{text:url,width:180,height:180});}
   catch(e){box.innerHTML='<div style="color:#333;font-size:12px;padding:20px">QR needs a connection — use the link below.</div>';}}
+function applyTheme(t){const ok=['midnight','crimson','matrix','amber','violet'].includes(t)?t:'midnight';document.documentElement.setAttribute('data-theme',ok);try{localStorage.setItem('cp.theme',ok);}catch(e){}const s=$('#themeSel');if(s)s.value=ok;}
 function pinSet(){return localStorage.getItem('cp.pinhash');}
 function checkPin(){if(pinSet()){$('#pinlock').classList.remove('hide');$('#pinInput').focus();}else showSetup(false);}
 function showSetup(adding){addingMode=adding;$('#pinlock').classList.add('hide');$('#setup').classList.remove('hide');
@@ -613,6 +641,8 @@ $('#installBtn').onclick=async()=>{
 $('#iosClose').onclick=()=>$('#iosHelp').classList.add('hide');
 window.addEventListener('appinstalled',()=>$('#installBtn').classList.add('hide'));
 buildEmoji();
+$('#themeSel').onchange=e=>applyTheme(e.target.value);
+applyTheme(localStorage.getItem('cp.theme')||'midnight');
 checkPin();
 </script>
 </body></html>
