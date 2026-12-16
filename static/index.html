@@ -184,6 +184,8 @@ header .st{font-size:12px;color:var(--dim)}
   <div class="row"><div><div class="lab">Disappearing messages</div><div class="desc">Auto-delete new messages after…</div></div>
     <select id="ttlSel"><option value="0">Off</option><option value="60000">1 min</option><option value="3600000">1 hour</option><option value="86400000">1 day</option><option value="604800000">1 week</option></select></div>
   <div class="row"><div><div class="lab">Notifications</div><div class="desc">Alert me to new messages</div></div><button class="iconbtn" id="notifBtn">Enable</button></div>
+  <div class="row"><div><div class="lab">Ring tone</div><div class="desc">Plays on incoming &amp; outgoing calls</div></div>
+    <div style="display:flex;gap:6px;align-items:center"><select id="ringSel"></select><button class="iconbtn" id="ringPreview" title="Preview">▶</button></div></div>
   <div class="row"><div><div class="lab">Share invite</div><div class="desc">QR / link that fills in the room name (share the passphrase separately)</div></div><button class="iconbtn" id="shareBtn">Show</button></div>
   <div id="shareArea" class="hide"><div id="qrbox"></div><div class="invite" id="inviteLink"></div></div>
   <div class="row"><div><div class="lab">Clear chat history</div><div class="desc">Delete saved messages for this room on this device</div></div><button class="iconbtn" id="clearBtn">Clear</button></div>
@@ -249,19 +251,31 @@ function pushHist(room,entry){const a=loadHist(room);a.push(entry);saveHist(room
 function pruneExpired(arr){const now=Date.now();return arr.filter(e=>!e.exp||e.exp>now);}
 
 /* ---------- ring tones ---------- */
-let audioCtx=null,ringNodes=null,ringTimer=null;
+let audioCtx=null,ringTimer=null,ringActive=[],ringing=false;
+let ringChoice=(()=>{try{return localStorage.getItem('cp.ringtone')||'classic';}catch(e){return 'classic';}})();
+const RINGTONES={
+  classic:{label:'Classic double-ring',period:3.0,notes:[{t:0,d:0.4,f:440},{t:0,d:0.4,f:480},{t:0.6,d:0.4,f:440},{t:0.6,d:0.4,f:480}]},
+  soft:{label:'Soft pulse',period:2.6,notes:[{t:0,d:0.9,f:523,v:0.1}]},
+  marimba:{label:'Marimba',period:2.2,notes:[{t:0,d:0.3,f:523,type:'triangle',perc:1},{t:0.2,d:0.3,f:659,type:'triangle',perc:1},{t:0.4,d:0.5,f:784,type:'triangle',perc:1}]},
+  digital:{label:'Digital beep',period:2.0,notes:[{t:0,d:0.12,f:880,type:'square',v:0.08},{t:0.18,d:0.12,f:880,type:'square',v:0.08},{t:0.36,d:0.12,f:880,type:'square',v:0.08}]},
+  chime:{label:'Chime',period:3.0,notes:[{t:0,d:0.7,f:660,perc:1,v:0.14},{t:0.22,d:0.9,f:990,perc:1,v:0.12}]},
+  silent:{label:'Silent (vibrate only)',period:2.5,notes:[]}
+};
 function ensureAudio(){try{if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();}catch(e){}}
-function startRing(){ensureAudio();if(!audioCtx)return;stopRing();
-  const g=audioCtx.createGain();g.gain.value=0;g.connect(audioCtx.destination);
-  const o1=audioCtx.createOscillator();o1.type='sine';o1.frequency.value=440;o1.connect(g);o1.start();
-  const o2=audioCtx.createOscillator();o2.type='sine';o2.frequency.value=480;o2.connect(g);o2.start();
-  ringNodes={g,o1,o2};
-  const cycle=()=>{if(!ringNodes)return;const t=audioCtx.currentTime,v=0.13;
-    g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(0,t);
-    g.gain.setValueAtTime(v,t+0.0);g.gain.setValueAtTime(0,t+0.4);
-    g.gain.setValueAtTime(v,t+0.6);g.gain.setValueAtTime(0,t+1.0);
-    ringTimer=setTimeout(cycle,3000);};cycle();}
-function stopRing(){if(ringTimer){clearTimeout(ringTimer);ringTimer=null;}if(ringNodes){try{ringNodes.o1.stop();ringNodes.o2.stop();ringNodes.g.disconnect();}catch(e){}ringNodes=null;}try{navigator.vibrate&&navigator.vibrate(0);}catch(e){}}
+function playNote(st,dur,freq,type,vol,perc){
+  const o=audioCtx.createOscillator();o.type=type||'sine';o.frequency.value=freq;
+  const g=audioCtx.createGain();o.connect(g);g.connect(audioCtx.destination);
+  g.gain.setValueAtTime(0.0001,st);g.gain.exponentialRampToValueAtTime(vol,st+0.02);
+  if(perc)g.gain.exponentialRampToValueAtTime(0.0001,st+dur);
+  else{g.gain.setValueAtTime(vol,Math.max(st+0.03,st+dur-0.03));g.gain.exponentialRampToValueAtTime(0.0001,st+dur);}
+  o.start(st);o.stop(st+dur+0.03);ringActive.push(o);o.onended=()=>{try{g.disconnect();}catch(e){}};
+}
+function playCycle(rt){const now=audioCtx.currentTime;(rt.notes||[]).forEach(n=>playNote(now+n.t,n.d,n.f,n.type,n.v||0.13,!!n.perc));
+  if(!(rt.notes&&rt.notes.length)){try{navigator.vibrate&&navigator.vibrate(500);}catch(e){}}}
+function startRing(){ensureAudio();if(!audioCtx)return;stopRing();ringing=true;const rt=RINGTONES[ringChoice]||RINGTONES.classic;
+  const loop=()=>{if(!ringing)return;playCycle(rt);ringTimer=setTimeout(loop,(rt.period||2.5)*1000);};loop();}
+function stopRing(){ringing=false;if(ringTimer){clearTimeout(ringTimer);ringTimer=null;}ringActive.forEach(o=>{try{o.stop();}catch(e){}});ringActive=[];try{navigator.vibrate&&navigator.vibrate(0);}catch(e){}}
+function previewRing(){ensureAudio();if(!audioCtx)return;stopRing();ringing=true;playCycle(RINGTONES[ringChoice]||RINGTONES.classic);setTimeout(()=>{ringing=false;ringActive.forEach(o=>{try{o.stop();}catch(e){}});ringActive=[];},1600);}
 
 /* ---------- emoji ---------- */
 const EMOJIS="😀 😁 😂 🤣 😊 😍 😘 😎 🤩 🥳 😇 🙂 😉 😌 😋 🤗 🤔 🤨 😐 😴 😅 😭 😢 😤 😠 😡 🥺 😳 😱 🤯 🤐 🤫 🙄 😬 🤥 😷 🤒 🤕 🤧 🥶 🥵 👍 👎 👌 ✌️ 🤞 🤟 🤘 👏 🙌 🙏 💪 🫶 👋 🤙 💯 🔥 ✨ 🎉 ❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💔 ❤️‍🔥 💕 💞 ⭐ 🌟 💫 ☀️ 🌈 ⚡ 💥 🎮 🎧 🎵 📷 📸 🍕 🍔 🍟 🌮 🍦 🍺 🍻 ☕ ⚽ 🏀 🎯 🚗 ✈️ 🏠 💻 📱 🔒 🔑 👀 💤 ✅ ❌ ❓ ❗".split(" ");
@@ -528,6 +542,9 @@ function clearActiveChat(){if(active&&confirm('Clear this chat? This deletes the
 $('#clearBtn').onclick=clearActiveChat;
 $('#clearChat').onclick=clearActiveChat;
 $('#notifBtn').onclick=async()=>{try{const p=await Notification.requestPermission();$('#notifBtn').textContent=p==='granted'?'On':'Blocked';}catch(e){}};
+(function(){const sel=$('#ringSel');if(!sel)return;Object.keys(RINGTONES).forEach(k=>{const o=document.createElement('option');o.value=k;o.textContent=RINGTONES[k].label;sel.appendChild(o);});sel.value=ringChoice;})();
+$('#ringSel').onchange=e=>{ringChoice=e.target.value;try{localStorage.setItem('cp.ringtone',ringChoice);}catch(err){}previewRing();};
+$('#ringPreview').onclick=previewRing;
 $('#setPinBtn').onclick=()=>{$('#pinSet').classList.remove('hide');$('#pinNew').focus();};
 $('#pinCancel').onclick=()=>$('#pinSet').classList.add('hide');
 $('#pinSave').onclick=async()=>{const v=$('#pinNew').value.trim();if(v)localStorage.setItem('cp.pinhash',await sha256hex('cp|'+v));else localStorage.removeItem('cp.pinhash');$('#pinNew').value='';$('#pinSet').classList.add('hide');alert(v?'PIN set.':'PIN removed.');};
