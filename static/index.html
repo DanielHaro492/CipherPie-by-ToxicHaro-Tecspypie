@@ -81,6 +81,8 @@ header .st{font-size:12px;color:var(--dim)}
 .post .ph{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);margin-bottom:4px}
 .post .pn{font-weight:700;color:var(--ink)}
 .post .ptext{white-space:pre-wrap;word-wrap:break-word}
+.post .pimg{max-width:100%;border-radius:10px;display:block;margin-top:8px;cursor:pointer}
+.post .pfile{display:inline-flex;align-items:center;gap:8px;margin-top:8px;text-decoration:none;color:var(--cyan);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
 .post .pacts{display:flex;gap:10px;margin-top:8px;align-items:center}
 .pbtn{background:var(--bg);border:1px solid var(--line);color:var(--ink);border-radius:16px;padding:4px 10px;font:inherit;font-size:13px;cursor:pointer}
 .pbtn.on{border-color:var(--cyan);color:var(--cyan)}
@@ -161,6 +163,8 @@ header .st{font-size:12px;color:var(--dim)}
 <div id="feedview" class="hide">
   <div id="feedlist"></div>
   <div class="bar">
+    <input id="feedFileInput" type="file" class="hide" accept="image/*,video/*,audio/*,.pdf,.txt,.zip,.doc,.docx">
+    <button class="circbtn plainbtn" id="feedAttach" title="Attach a photo or file">📎</button>
     <button class="circbtn plainbtn" id="feedEmoji" title="Emoji">😀</button>
     <textarea id="feedText" rows="1" placeholder="Post to the room feed…"></textarea>
     <button class="circbtn" id="feedPost" style="background:var(--cyan);color:#06121f">▲</button>
@@ -408,7 +412,7 @@ async function fetchFeed(){const S=active;if(!S)return;
   try{const r=await fetch('/feed?room='+encodeURIComponent(S.room));items=(await r.json()).items||[];}catch(e){$('#feedlist').innerHTML='<div class="feedempty">Couldn\'t reach the feed — check your connection.</div>';return;}
   const posts=new Map();
   for(const it of items){let inner;try{inner=await decEnv(S.key,it);}catch(e){continue;}
-    if(inner.k==='post')posts.set(inner.id,{id:inner.id,text:inner.text,name:inner.name,t:it._t,comments:[],reacts:{}});
+    if(inner.k==='post')posts.set(inner.id,{id:inner.id,text:inner.text,name:inner.name,file:inner.file,t:it._t,comments:[],reacts:{}});
     else if(inner.k==='comment'){const p=posts.get(inner.postId);if(p)p.comments.push({name:inner.name,text:inner.text,t:it._t});}
     else if(inner.k==='react'){const p=posts.get(inner.postId);if(p)p.reacts[inner.name]=inner.val;}
   }
@@ -426,6 +430,10 @@ function renderFeed(posts){const L=$('#feedlist');L.innerHTML='';
     el.querySelector('.pn').textContent=p.name||'friend';
     el.querySelector('.pt').textContent=new Date(p.t).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
     el.querySelector('.ptext').textContent=p.text||'';
+    if(p.file&&p.file.data){const ptx=el.querySelector('.ptext');
+      if((p.file.mime||'').startsWith('image/')){const im=document.createElement('img');im.className='pimg';im.src='data:'+p.file.mime+';base64,'+p.file.data;im.onclick=()=>window.open(im.src,'_blank');ptx.after(im);}
+      else{const a=document.createElement('a');a.className='pfile';a.href='data:'+(p.file.mime||'application/octet-stream')+';base64,'+p.file.data;a.download=p.file.fname||'file';a.textContent='📄 '+(p.file.fname||'file');ptx.after(a);}
+    }
     if(mine===1)el.querySelector('.up').classList.add('on');if(mine===-1)el.querySelector('.down').classList.add('on');
     el.querySelector('.up').onclick=()=>reactFeed(p.id,mine===1?0:1);
     el.querySelector('.down').onclick=()=>reactFeed(p.id,mine===-1?0:-1);
@@ -448,6 +456,30 @@ async function feedSend(inner){const S=active;if(!S)return false;
 async function postFeed(){const S=active;if(!S)return;const t=$('#feedText').value.trim();if(!t)return;
   $('#feedText').value='';
   const ok=await feedSend({k:'post',id:Math.random().toString(36).slice(2),text:t,name:S.name});
+  if(ok)fetchFeed();else alert('Could not post — check your connection.');
+}
+const FEED_MAX=1500000; // ~1.5MB of base64 — keeps the encrypted item under the server's 2MB cap
+function shrinkImage(file){return new Promise((res,rej)=>{
+  const img=new Image(),url=URL.createObjectURL(file);
+  img.onload=()=>{URL.revokeObjectURL(url);
+    let w=img.width,h=img.height;const max=1280;if(w>max||h>max){const s=max/Math.max(w,h);w=Math.round(w*s);h=Math.round(h*s);}
+    const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);
+    let q=0.82,data=c.toDataURL('image/jpeg',q).split(',')[1];
+    while(data.length>FEED_MAX&&q>0.3){q-=0.12;data=c.toDataURL('image/jpeg',q).split(',')[1];}
+    res({fname:(file.name||'photo').replace(/\.[^.]+$/,'')+'.jpg',mime:'image/jpeg',data});
+  };img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('img'));};img.src=url;
+});}
+async function fileToAttach(file){
+  if((file.type||'').startsWith('image/')){try{return await shrinkImage(file);}catch(e){}}
+  if(file.size>1024*1024)return {err:'That file is too big for the feed (max 1 MB for non-images).'};
+  const buf=await file.arrayBuffer();return {fname:file.name,mime:file.type||'application/octet-stream',data:b64(buf)};
+}
+async function postFeedFile(file){const S=active;if(!S||!file)return;
+  const att=await fileToAttach(file);
+  if(att.err){alert(att.err);return;}
+  if(att.data.length>FEED_MAX){alert('That file is too big for the feed — try a smaller one.');return;}
+  const cap=$('#feedText').value.trim();$('#feedText').value='';
+  const ok=await feedSend({k:'post',id:Math.random().toString(36).slice(2),text:cap,name:S.name,file:att});
   if(ok)fetchFeed();else alert('Could not post — check your connection.');
 }
 async function reactFeed(postId,val){await feedSend({k:'react',postId,val,name:active.name});fetchFeed();}
@@ -528,6 +560,8 @@ $('#attach').onclick=()=>$('#fileInput').click();
 $('#fileInput').onchange=e=>{sendFile(e.target.files[0]);e.target.value='';};
 $('#emojiBtn').onclick=()=>toggleEmoji('#text');
 $('#feedEmoji').onclick=()=>toggleEmoji('#feedText');
+$('#feedAttach').onclick=()=>$('#feedFileInput').click();
+$('#feedFileInput').onchange=e=>{postFeedFile(e.target.files[0]);e.target.value='';};
 $('#feedToggle').onclick=toggleFeedView;
 $('#feedPost').onclick=postFeed;
 $('#feedText').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();postFeed();}});
