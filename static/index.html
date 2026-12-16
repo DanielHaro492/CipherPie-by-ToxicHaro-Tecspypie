@@ -59,6 +59,7 @@ header .st{font-size:12px;color:var(--dim)}
 .msg .file{display:flex;align-items:center;gap:8px;text-decoration:none;color:inherit}
 .tick{font-size:11px}.tick.read{color:#8fd3ff}
 .sys{align-self:center;color:var(--dim);font-size:12px;padding:3px 10px;text-align:center}
+.sys.join{color:var(--green);font-weight:600}.sys.leave{color:var(--red);font-weight:600}
 .typing{color:var(--dim);font-size:12px;font-style:italic;padding:2px 14px}
 .bar{display:flex;gap:8px;padding:10px;background:var(--panel);border-top:1px solid var(--line);align-items:flex-end;padding-bottom:calc(10px + env(safe-area-inset-bottom))}
 #text,#feedText{flex:1;background:var(--bg);border:1px solid var(--line);border-radius:22px;color:var(--ink);font:inherit;padding:11px 16px;outline:none;resize:none;max-height:120px}
@@ -303,8 +304,8 @@ async function onWsMessage(S,ev){
   let d;try{d=JSON.parse(ev.data);}catch(e){return;}
   if(d.type==='joined'||d.type==='presence'){
     S.peers=d.users||[];S.connected=true;
-    if(d.type==='presence'&&d.event==='joined')sysIn(S,(d.name||'Someone')+' joined');
-    if(d.type==='presence'&&d.event==='left'){sysIn(S,(d.name||'Someone')+' left');if(callS===S&&callActive)endCall(false);}
+    if(d.type==='presence'&&d.event==='joined')sysIn(S,(d.name||'Someone')+' joined','join');
+    if(d.type==='presence'&&d.event==='left'){sysIn(S,(d.name||'Someone')+' left','leave');if(callS===S&&callActive)endCall(false);}
     if(active===S){updateHeader();updateOnline();}
     return;
   }
@@ -345,7 +346,7 @@ function renderMsg(S,inner,mine,t){
   if(inner.exp){const ms=inner.exp-Date.now();setTimeout(()=>d.remove(),Math.max(0,ms));}
 }
 function setTick(S,id,st){const d=S.sentEls[id];if(!d)return;const t=d.querySelector('.tick');if(!t)return;t.textContent='✓✓';t.className='tick'+(st==='read'?' read':'');}
-function sysIn(S,t){const d=document.createElement('div');d.className='sys';d.textContent=t;S.msgsEl.appendChild(d);S.msgsEl.scrollTop=S.msgsEl.scrollHeight;}
+function sysIn(S,t,cls){const d=document.createElement('div');d.className='sys'+(cls?' '+cls:'');d.textContent=t;S.msgsEl.appendChild(d);S.msgsEl.scrollTop=S.msgsEl.scrollHeight;}
 function warn(show,txt){const w=$('#warn');if(show){w.textContent=txt;w.classList.remove('hide');}else w.classList.add('hide');}
 
 async function sendText(){const S=active;if(!S)return;const t=$('#text').value.trim();if(!t||!S.ws||S.ws.readyState!==1)return;
