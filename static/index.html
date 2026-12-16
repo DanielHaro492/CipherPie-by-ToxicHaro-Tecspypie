@@ -146,6 +146,7 @@ header .st{font-size:12px;color:var(--dim)}
   <button class="iconbtn" id="feedToggle" title="News feed">📰</button>
   <button class="callbtn" id="btnVideo" title="Video call" disabled>🎥</button>
   <button class="callbtn" id="btnVoice" title="Voice call" disabled>📞</button>
+  <button class="iconbtn" id="clearChat" title="Clear this chat">🧹</button>
   <button class="iconbtn" id="menuBtn" title="Menu">⋯</button>
   <button class="iconbtn" id="leave" title="Close this room">✕</button>
 </header>
@@ -523,7 +524,9 @@ $('#inAccept').onclick=acceptCall;$('#inDecline').onclick=declineCall;
 $('#menuBtn').onclick=openMenu;$('#menuClose').onclick=closeMenu;$('#menu').addEventListener('click',e=>{if(e.target.id==='menu')closeMenu();});
 $('#ttlSel').onchange=e=>{if(active)active.ttl=parseInt(e.target.value,10)||0;};
 $('#shareBtn').onclick=showShare;
-$('#clearBtn').onclick=()=>{if(active&&confirm('Delete saved messages for this room on this device?')){localStorage.removeItem(histKey(active.room));active.msgsEl.innerHTML='';closeMenu();}};
+function clearActiveChat(){if(active&&confirm('Clear this chat? This deletes the saved messages for "'+active.room+'" on this device.')){localStorage.removeItem(histKey(active.room));active.msgsEl.innerHTML='';closeMenu();}}
+$('#clearBtn').onclick=clearActiveChat;
+$('#clearChat').onclick=clearActiveChat;
 $('#notifBtn').onclick=async()=>{try{const p=await Notification.requestPermission();$('#notifBtn').textContent=p==='granted'?'On':'Blocked';}catch(e){}};
 $('#setPinBtn').onclick=()=>{$('#pinSet').classList.remove('hide');$('#pinNew').focus();};
 $('#pinCancel').onclick=()=>$('#pinSet').classList.add('hide');
