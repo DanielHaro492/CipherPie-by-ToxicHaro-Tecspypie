@@ -4,7 +4,9 @@
 <meta name="theme-color" content="#0b1020">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="apple-touch-icon" href="/icon.svg">
+<meta name="apple-mobile-web-app-title" content="CipherPie">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>CipherPie by ToxicHaro &amp; Tecspypie</title>
@@ -190,6 +192,16 @@ header .st{font-size:12px;color:var(--dim)}
 <div id="pinSet" class="modal hide"><div class="sheet">
   <h3>App PIN</h3><p class="desc" style="margin:0 0 8px">A PIN locks the app when you open it on this device. Leave blank and save to remove it.</p>
   <div class="form" style="max-width:none"><input id="pinNew" type="password" inputmode="numeric" placeholder="New PIN (numbers)" autocomplete="off"><button class="go" id="pinSave">Save</button><button class="linkbtn" id="pinCancel">Cancel</button></div>
+</div></div>
+
+<div id="iosHelp" class="modal hide"><div class="sheet">
+  <h3>📲 Install on iPhone</h3>
+  <p class="desc" style="margin:0 0 10px;line-height:1.7;font-size:13px;color:var(--ink)">
+    1. In <b>Safari</b>, tap the <b>Share</b> button (the square with an ↑) at the bottom of the screen.<br>
+    2. Scroll down and tap <b>Add to Home Screen</b>.<br>
+    3. Tap <b>Add</b> — CipherPie lands on your home screen and opens like a normal app.</p>
+  <p class="note">This must be done in <b>Safari</b> — Chrome on iPhone can't add to the home screen.</p>
+  <button class="go" id="iosClose" style="width:100%">Got it</button>
 </div></div>
 
 <div id="incoming" class="hide">
@@ -522,9 +534,16 @@ function requestNotifSilent(){}
 
 try{$('#i-name').value=localStorage.getItem('cp.name')||'';const q=new URLSearchParams(location.search);const qr=q.get('room');$('#i-room').value=qr?decodeURIComponent(qr):(localStorage.getItem('cp.room')||'');}catch(e){}
 if('serviceWorker'in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{});}
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const standalone=(window.navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
 let deferredPrompt=null;
-window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;$('#installBtn').classList.remove('hide');});
-$('#installBtn').onclick=async()=>{if(!deferredPrompt){alert('To install: on iPhone tap Share → Add to Home Screen; on desktop use the install icon in the address bar.');return;}deferredPrompt.prompt();try{await deferredPrompt.userChoice;}catch(e){}deferredPrompt=null;$('#installBtn').classList.add('hide');};
+if(isIOS&&!standalone){$('#installBtn').textContent='📲 Install on iPhone';$('#installBtn').classList.remove('hide');}
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;$('#installBtn').textContent='⬇ Install CipherPie as an app';$('#installBtn').classList.remove('hide');});
+$('#installBtn').onclick=async()=>{
+  if(isIOS&&!deferredPrompt){$('#iosHelp').classList.remove('hide');return;}
+  if(!deferredPrompt){alert('On desktop, use the install icon in the address bar to install CipherPie.');return;}
+  deferredPrompt.prompt();try{await deferredPrompt.userChoice;}catch(e){}deferredPrompt=null;$('#installBtn').classList.add('hide');};
+$('#iosClose').onclick=()=>$('#iosHelp').classList.add('hide');
 window.addEventListener('appinstalled',()=>$('#installBtn').classList.add('hide'));
 buildEmoji();
 checkPin();

@@ -161,6 +161,45 @@ async def feed_post(request):
     return web.json_response({"ok": True, "id": rec["_id"], "t": rec["_t"]})
 
 
+_icon_png = None
+
+
+def _render_icon():
+    from io import BytesIO
+    from PIL import Image, ImageDraw
+    size = 180
+    img = Image.new("RGBA", (size, size), (11, 16, 32, 255))
+    d = ImageDraw.Draw(img)
+    m = size * 0.16
+    d.ellipse([m, m, size - m, size - m], outline=(124, 92, 255, 255), width=max(3, int(size * 0.035)))
+    bw, bh = size * 0.34, size * 0.26
+    bx, by = (size - bw) / 2, size * 0.46
+    sw = max(3, int(size * 0.05))
+    aw = bw * 0.56
+    ax, ay = (size - aw) / 2, by - aw * 0.55
+    d.arc([ax, ay, ax + aw, ay + aw], start=180, end=360, fill=(54, 209, 220, 255), width=sw)
+    d.rounded_rectangle([bx, by, bx + bw, by + bh], radius=int(size * 0.06), fill=(54, 209, 220, 255))
+    k = size * 0.045
+    cx, cy = size / 2, by + bh * 0.42
+    d.ellipse([cx - k, cy - k, cx + k, cy + k], fill=(11, 16, 32, 255))
+    d.rectangle([cx - k * 0.4, cy, cx + k * 0.4, cy + k * 2.2], fill=(11, 16, 32, 255))
+    buf = BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue()
+
+
+async def apple_icon(request):
+    """Generate the iPhone home-screen icon as a valid PNG (iOS ignores SVG icons)."""
+    global _icon_png
+    if _icon_png is None:
+        try:
+            _icon_png = _render_icon()
+        except Exception:
+            raise web.HTTPNotFound()
+    return web.Response(body=_icon_png, content_type="image/png",
+                        headers={"Cache-Control": "public, max-age=86400"})
+
+
 async def health(request):
     return web.json_response({"ok": True, "rooms": len(ROOMS)})
 
@@ -171,6 +210,7 @@ def make_app():
     app.router.add_get("/ws", ws_handler)
     app.router.add_get("/feed", feed_get)
     app.router.add_post("/feed", feed_post)
+    app.router.add_get("/apple-touch-icon.png", apple_icon)
     app.router.add_get("/health", health)
     app.router.add_static("/", STATIC, show_index=False)
     return app

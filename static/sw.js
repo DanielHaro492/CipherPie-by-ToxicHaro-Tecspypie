@@ -1,7 +1,7 @@
 // CipherPie service worker — caches the app shell so it installs & opens offline.
 // It never caches messages (those are live over the socket and encrypted).
-const CACHE = 'cipherpie-v7';
-const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg'];
+const CACHE = 'cipherpie-v8';
+const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg', '/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
