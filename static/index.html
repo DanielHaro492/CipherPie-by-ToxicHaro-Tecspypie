@@ -124,6 +124,7 @@ header .st{font-size:12px;color:var(--dim)}
 <section id="pinlock" class="center hide">
   <div class="logo">🥧🔒</div><h1>DaRkSiDeNeT</h1><p class="sub">Enter your password to unlock the app.</p>
   <div class="form"><input id="pinInput" type="password" placeholder="Password" autocomplete="current-password"><button class="go" id="pinUnlock">🔓 Unlock</button></div>
+  <button class="linkbtn" id="pinForgot" style="margin-top:6px">Forgot password?</button>
   <p class="note" style="opacity:.6;margin-top:2px">by ToxicHaro &amp; Tecspypie</p>
 </section>
 
@@ -597,6 +598,7 @@ $('#pinCancel').onclick=()=>$('#pinSet').classList.add('hide');
 $('#pinSave').onclick=async()=>{const v=$('#pinNew').value.trim();if(v)localStorage.setItem('cp.pinhash',await sha256hex('cp|'+v));else localStorage.removeItem('cp.pinhash');$('#pinNew').value='';$('#pinSet').classList.add('hide');alert(v?'PIN set.':'PIN removed.');};
 $('#pinUnlock').onclick=async()=>{const v=$('#pinInput').value.trim();if(await sha256hex('cp|'+v)===pinSet())showSetup(false);else{alert('Wrong PIN.');$('#pinInput').value='';}};
 $('#pinInput').addEventListener('keydown',e=>{if(e.key==='Enter')$('#pinUnlock').click();});
+$('#pinForgot').onclick=()=>{if(confirm('Reset the app password? This clears the lock on THIS device so you can get back in. Your rooms and messages are not affected — you just set a new password (or none) afterwards.')){localStorage.removeItem('cp.pinhash');$('#pinInput').value='';$('#pinlock').classList.add('hide');showSetup(false);}};
 function requestNotifSilent(){}
 
 try{$('#i-name').value=localStorage.getItem('cp.name')||'';const q=new URLSearchParams(location.search);const qr=q.get('room');$('#i-room').value=qr?decodeURIComponent(qr):(localStorage.getItem('cp.room')||'');}catch(e){}
