@@ -120,8 +120,9 @@ header .st{font-size:12px;color:var(--dim)}
 </style></head><body>
 
 <section id="pinlock" class="center hide">
-  <div class="logo">🔒</div><h1>Locked</h1><p class="sub">Enter your PIN to open CipherPie.</p>
-  <div class="form"><input id="pinInput" type="password" inputmode="numeric" placeholder="PIN" autocomplete="off"><button class="go" id="pinUnlock">Unlock</button></div>
+  <div class="logo">🥧🔒</div><h1>CipherPie</h1><p class="sub">Enter your password to unlock the app.</p>
+  <div class="form"><input id="pinInput" type="password" placeholder="Password" autocomplete="current-password"><button class="go" id="pinUnlock">🔓 Unlock</button></div>
+  <p class="note" style="opacity:.6;margin-top:2px">by ToxicHaro &amp; Tecspypie</p>
 </section>
 
 <section id="setup" class="center hide">
@@ -135,7 +136,7 @@ header .st{font-size:12px;color:var(--dim)}
     <button class="linkbtn hide" id="setupCancel">Cancel</button>
   </div>
   <button class="iconbtn hide" id="installBtn" style="margin-top:4px">⬇ Install CipherPie as an app</button>
-  <button class="linkbtn" id="setPinBtn">Set / change app PIN</button>
+  <button class="linkbtn" id="setPinBtn">🔒 Set / change app password</button>
   <p class="note">Agree the room name &amp; passphrase <b>in person or by voice</b> — never type them anywhere else. The passphrase is the key: the server only ever sees scrambled text.</p>
   <p class="note" style="opacity:.6;margin-top:2px">by ToxicHaro &amp; Tecspypie</p>
 </section>
@@ -193,8 +194,8 @@ header .st{font-size:12px;color:var(--dim)}
 </div></div>
 
 <div id="pinSet" class="modal hide"><div class="sheet">
-  <h3>App PIN</h3><p class="desc" style="margin:0 0 8px">A PIN locks the app when you open it on this device. Leave blank and save to remove it.</p>
-  <div class="form" style="max-width:none"><input id="pinNew" type="password" inputmode="numeric" placeholder="New PIN (numbers)" autocomplete="off"><button class="go" id="pinSave">Save</button><button class="linkbtn" id="pinCancel">Cancel</button></div>
+  <h3>App password</h3><p class="desc" style="margin:0 0 8px">Sets a password that locks CipherPie when you open it on this device, so only you can get in. Leave blank and save to remove it.</p>
+  <div class="form" style="max-width:none"><input id="pinNew" type="password" placeholder="New password (letters &amp; numbers)" autocomplete="new-password"><button class="go" id="pinSave">Save password</button><button class="linkbtn" id="pinCancel">Cancel</button></div>
 </div></div>
 
 <div id="iosHelp" class="modal hide"><div class="sheet">
