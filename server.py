@@ -19,6 +19,7 @@ installs to the phone home screen) from the same port.
 by ToxicHaro & Tecspypie.
 """
 
+import asyncio
 import hashlib
 import json
 import os
@@ -115,29 +116,107 @@ async def ws_handler(request):
 
 
 # ----------------------------- feed (blind store) -----------------------------
+# Feed items persist in object storage (an S3 bucket) when configured, so they
+# survive restarts and redeploys. The server stores only the opaque ciphertext
+# the browser produced, so it stays blind. Falls back to local disk (used in
+# development, or if the bucket env isn't set) so the app always runs.
+S3_ENDPOINT = os.environ.get("S3_ENDPOINT", "")
+S3_BUCKET = os.environ.get("S3_BUCKET", "")
+S3_KEY = os.environ.get("S3_KEY", "")
+S3_SECRET = os.environ.get("S3_SECRET", "")
+S3_REGION = os.environ.get("S3_REGION", "auto")
+
+_s3_client = None
+_feed_locks = {}   # room -> asyncio.Lock (one server process, so this serialises writes)
+
+
+def _s3():
+    global _s3_client
+    if not (S3_ENDPOINT and S3_BUCKET and S3_KEY and S3_SECRET):
+        return None
+    if _s3_client is None:
+        import boto3
+        from botocore.config import Config
+        _s3_client = boto3.client(
+            "s3", endpoint_url=S3_ENDPOINT,
+            aws_access_key_id=S3_KEY, aws_secret_access_key=S3_SECRET,
+            region_name=S3_REGION,
+            config=Config(signature_version="s3v4",
+                          s3={"addressing_style": "path"}),
+        )
+    return _s3_client
+
+
+def _feed_lock(room):
+    lk = _feed_locks.get(room)
+    if lk is None:
+        lk = asyncio.Lock()
+        _feed_locks[room] = lk
+    return lk
+
+
+def _feed_key(room):
+    h = hashlib.sha256(room.encode("utf-8")).hexdigest()[:40]
+    return "feed/" + h + ".jsonl"
+
+
 def _feed_path(room):
     h = hashlib.sha256(room.encode("utf-8")).hexdigest()[:40]
     return os.path.join(DATA_DIR, "feed_" + h + ".jsonl")
+
+
+def _read_raw(room):
+    """Return the room's feed file as text ('' if none). Blocking; run in executor."""
+    cli = _s3()
+    if cli is not None:
+        try:
+            obj = cli.get_object(Bucket=S3_BUCKET, Key=_feed_key(room))
+            return obj["Body"].read().decode("utf-8")
+        except Exception as e:
+            if "NoSuchKey" in str(e) or "404" in str(e) or "Not Found" in str(e):
+                return ""
+            raise
+    path = _feed_path(room)
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    return ""
+
+
+def _write_raw(room, text):
+    """Replace the room's feed file with text. Blocking; run in executor."""
+    cli = _s3()
+    if cli is not None:
+        cli.put_object(Bucket=S3_BUCKET, Key=_feed_key(room),
+                       Body=text.encode("utf-8"),
+                       ContentType="application/x-ndjson")
+        return
+    with open(_feed_path(room), "w", encoding="utf-8") as f:
+        f.write(text)
+
+
+def _parse(text):
+    items = []
+    for line in text.splitlines():
+        line = line.strip()
+        if line:
+            try:
+                items.append(json.loads(line))
+            except Exception:
+                pass
+    return items
 
 
 async def feed_get(request):
     room = str(request.query.get("room", ""))[:64]
     if not room:
         return web.json_response({"items": []})
-    path = _feed_path(room)
-    items = []
-    if os.path.exists(path):
-        try:
-            with open(path, encoding="utf-8") as f:
-                for line in f:
-                    line = line.strip()
-                    if line:
-                        try:
-                            items.append(json.loads(line))
-                        except Exception:
-                            pass
-        except Exception:
-            pass
+    loop = asyncio.get_event_loop()
+    try:
+        text = await loop.run_in_executor(None, _read_raw, room)
+    except Exception:
+        return web.json_response({"items": []})
+    items = _parse(text)
     return web.json_response({"items": items[-MAX_FEED_ITEMS:]})
 
 
@@ -153,11 +232,17 @@ async def feed_post(request):
         return web.json_response({"ok": False, "error": "bad item"}, status=400)
     rec = {"iv": str(item["iv"])[:64], "ct": str(item["ct"])[:2_000_000],
            "_t": int(time.time() * 1000), "_id": os.urandom(8).hex()}
-    try:
-        with open(_feed_path(room), "a", encoding="utf-8") as f:
-            f.write(json.dumps(rec) + "\n")
-    except Exception:
-        return web.json_response({"ok": False, "error": "store failed"}, status=500)
+    loop = asyncio.get_event_loop()
+    async with _feed_lock(room):
+        try:
+            text = await loop.run_in_executor(None, _read_raw, room)
+            items = _parse(text)
+            items.append(rec)
+            items = items[-MAX_FEED_ITEMS:]
+            out = "".join(json.dumps(x) + "\n" for x in items)
+            await loop.run_in_executor(None, _write_raw, room, out)
+        except Exception:
+            return web.json_response({"ok": False, "error": "store failed"}, status=500)
     return web.json_response({"ok": True, "id": rec["_id"], "t": rec["_t"]})
 
 
