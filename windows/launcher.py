@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-CipherPie launcher for Windows.
+DaRkSiDeNeT launcher for Windows.
 
-Opens CipherPie as its own clean app window (no browser tabs or address bar),
+Opens DaRkSiDeNeT as its own clean app window (no browser tabs or address bar),
 using Edge or Chrome in "app mode" so camera and microphone work normally for
 video calls. Falls back to the default browser if neither is found.
 
-Build it into CipherPie.exe with build.bat (PyInstaller).
+Build it into DaRkSiDeNeT.exe with build.bat (PyInstaller).
 
 by ToxicHaro & Tecspypie.
 """

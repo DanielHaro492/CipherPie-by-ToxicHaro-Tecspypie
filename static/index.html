@@ -6,10 +6,10 @@
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="apple-touch-icon" href="/icon.svg">
-<meta name="apple-mobile-web-app-title" content="CipherPie">
+<meta name="apple-mobile-web-app-title" content="DaRkSiDeNeT">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>CipherPie by ToxicHaro &amp; Tecspypie</title>
+<title>DaRkSiDeNeT by ToxicHaro &amp; Tecspypie</title>
 <style>
 :root{--bg:#0b1020;--panel:#141b31;--line:#263253;--ink:#eef2ff;--dim:#7f8cb0;
 --cyan:#36d1dc;--green:#35e08a;--red:#ff6b6b;--amber:#ffcc55;--accent:#7c5cff;}
@@ -120,13 +120,13 @@ header .st{font-size:12px;color:var(--dim)}
 </style></head><body>
 
 <section id="pinlock" class="center hide">
-  <div class="logo">🥧🔒</div><h1>CipherPie</h1><p class="sub">Enter your password to unlock the app.</p>
+  <div class="logo">🥧🔒</div><h1>DaRkSiDeNeT</h1><p class="sub">Enter your password to unlock the app.</p>
   <div class="form"><input id="pinInput" type="password" placeholder="Password" autocomplete="current-password"><button class="go" id="pinUnlock">🔓 Unlock</button></div>
   <p class="note" style="opacity:.6;margin-top:2px">by ToxicHaro &amp; Tecspypie</p>
 </section>
 
 <section id="setup" class="center hide">
-  <div class="logo">🥧🔒</div><h1>CipherPie</h1>
+  <div class="logo">🥧🔒</div><h1>DaRkSiDeNeT</h1>
   <p class="sub">Private, end-to-end encrypted chat, calls &amp; a shared feed. You and your friends pick the same room name and secret passphrase — nobody else (not even the server) can read it.</p>
   <div class="form">
     <label>Your name</label><input id="i-name" placeholder="e.g. V" autocomplete="off">
@@ -135,7 +135,7 @@ header .st{font-size:12px;color:var(--dim)}
     <button class="go" id="connect">🔒  Enter room</button>
     <button class="linkbtn hide" id="setupCancel">Cancel</button>
   </div>
-  <button class="iconbtn hide" id="installBtn" style="margin-top:4px">⬇ Install CipherPie as an app</button>
+  <button class="iconbtn hide" id="installBtn" style="margin-top:4px">⬇ Install DaRkSiDeNeT as an app</button>
   <button class="linkbtn" id="setPinBtn">🔒 Set / change app password</button>
   <p class="note">Agree the room name &amp; passphrase <b>in person or by voice</b> — never type them anywhere else. The passphrase is the key: the server only ever sees scrambled text.</p>
   <p class="note" style="opacity:.6;margin-top:2px">by ToxicHaro &amp; Tecspypie</p>
@@ -179,7 +179,7 @@ header .st{font-size:12px;color:var(--dim)}
 
 <!-- menu -->
 <div id="menu" class="modal hide"><div class="sheet">
-  <h3>CipherPie settings</h3>
+  <h3>DaRkSiDeNeT settings</h3>
   <div class="row"><div><div class="lab">Safety code</div><div class="desc">Compare with your friends to confirm nobody's listening</div></div></div>
   <div class="code" id="safetyCode">…</div>
   <div class="row"><div><div class="lab">Disappearing messages</div><div class="desc">Auto-delete new messages after…</div></div>
@@ -194,7 +194,7 @@ header .st{font-size:12px;color:var(--dim)}
 </div></div>
 
 <div id="pinSet" class="modal hide"><div class="sheet">
-  <h3>App password</h3><p class="desc" style="margin:0 0 8px">Sets a password that locks CipherPie when you open it on this device, so only you can get in. Leave blank and save to remove it.</p>
+  <h3>App password</h3><p class="desc" style="margin:0 0 8px">Sets a password that locks DaRkSiDeNeT when you open it on this device, so only you can get in. Leave blank and save to remove it.</p>
   <div class="form" style="max-width:none"><input id="pinNew" type="password" placeholder="New password (letters &amp; numbers)" autocomplete="new-password"><button class="go" id="pinSave">Save password</button><button class="linkbtn" id="pinCancel">Cancel</button></div>
 </div></div>
 
@@ -203,7 +203,7 @@ header .st{font-size:12px;color:var(--dim)}
   <p class="desc" style="margin:0 0 10px;line-height:1.7;font-size:13px;color:var(--ink)">
     1. In <b>Safari</b>, tap the <b>Share</b> button (the square with an ↑) at the bottom of the screen.<br>
     2. Scroll down and tap <b>Add to Home Screen</b>.<br>
-    3. Tap <b>Add</b> — CipherPie lands on your home screen and opens like a normal app.</p>
+    3. Tap <b>Add</b> — DaRkSiDeNeT lands on your home screen and opens like a normal app.</p>
   <p class="note">This must be done in <b>Safari</b> — Chrome on iPhone can't add to the home screen.</p>
   <button class="go" id="iosClose" style="width:100%">Got it</button>
 </div></div>
@@ -391,7 +391,7 @@ function autosize(){const t=$('#text');t.style.height='auto';t.style.height=Math
 function onType(){const S=active;if(!S)return;const now=Date.now();if(now-S.lastTypingSent>2000){S.lastTypingSent=now;sendEncTo(S,'typing',{name:S.name});}}
 function showTyping(name){$('#typing').textContent=(name||'Friend')+' is typing…';$('#typing').classList.remove('hide');clearTimeout(window._tt);window._tt=setTimeout(hideTyping,3500);}
 function hideTyping(){$('#typing').classList.add('hide');}
-function notify(S,inner){try{if('Notification'in window&&Notification.permission==='granted'){const body=inner.k==='file'?'Sent a file':(inner.text||'New message');new Notification('CipherPie · '+S.room+' — '+(inner.name||'Friend'),{body,icon:'/icon.svg'});}}catch(e){}}
+function notify(S,inner){try{if('Notification'in window&&Notification.permission==='granted'){const body=inner.k==='file'?'Sent a file':(inner.text||'New message');new Notification('DaRkSiDeNeT · '+S.room+' — '+(inner.name||'Friend'),{body,icon:'/icon.svg'});}}catch(e){}}
 
 /* ===================== FEED ===================== */
 let feedPoll=null, myReacts={};
@@ -559,10 +559,10 @@ const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==
 const standalone=(window.navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
 let deferredPrompt=null;
 if(isIOS&&!standalone){$('#installBtn').textContent='📲 Install on iPhone';$('#installBtn').classList.remove('hide');}
-window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;$('#installBtn').textContent='⬇ Install CipherPie as an app';$('#installBtn').classList.remove('hide');});
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;$('#installBtn').textContent='⬇ Install DaRkSiDeNeT as an app';$('#installBtn').classList.remove('hide');});
 $('#installBtn').onclick=async()=>{
   if(isIOS&&!deferredPrompt){$('#iosHelp').classList.remove('hide');return;}
-  if(!deferredPrompt){alert('On desktop, use the install icon in the address bar to install CipherPie.');return;}
+  if(!deferredPrompt){alert('On desktop, use the install icon in the address bar to install DaRkSiDeNeT.');return;}
   deferredPrompt.prompt();try{await deferredPrompt.userChoice;}catch(e){}deferredPrompt=null;$('#installBtn').classList.add('hide');};
 $('#iosClose').onclick=()=>$('#iosHelp').classList.add('hide');
 window.addEventListener('appinstalled',()=>$('#installBtn').classList.add('hide'));

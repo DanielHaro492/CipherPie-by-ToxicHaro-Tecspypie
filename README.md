@@ -1,4 +1,4 @@
-# CipherPie 🥧🔒
+# DaRkSiDeNeT 🥧🔒
 
 Private, **end-to-end encrypted** chat and video calling for you and a friend.
 No accounts, no phone numbers, no servers that can read your messages.

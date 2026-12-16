@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-CipherPie - private end-to-end encrypted chat  (relay + blind feed store)
+DaRkSiDeNeT - private end-to-end encrypted chat  (relay + blind feed store)
 =========================================================================
 
 A tiny relay: it rooms people by a code and passes messages between them, but it

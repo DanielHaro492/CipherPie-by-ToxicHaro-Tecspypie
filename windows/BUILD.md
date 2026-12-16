@@ -1,20 +1,20 @@
-# Build CipherPie.exe (Windows)
+# Build DaRkSiDeNeT.exe (Windows)
 
-This makes a single `CipherPie.exe` that opens CipherPie in its own app window.
+This makes a single `DaRkSiDeNeT.exe` that opens DaRkSiDeNeT in its own app window.
 
 ## One-time: install Python
 If you don't have it, get Python from https://python.org (tick **"Add Python to PATH"** during install).
 
 ## Build
-1. Put `launcher.py`, `build.bat` and `CipherPie.ico` in the same folder.
+1. Put `launcher.py`, `build.bat` and `DaRkSiDeNeT.ico` in the same folder.
 2. Double-click **`build.bat`** (or run it in a terminal).
-3. When it finishes, your app is at **`dist\CipherPie.exe`**.
+3. When it finishes, your app is at **`dist\DaRkSiDeNeT.exe`**.
 
-That's it — double-click `CipherPie.exe` to launch CipherPie. You can pin it to the
+That's it — double-click `DaRkSiDeNeT.exe` to launch DaRkSiDeNeT. You can pin it to the
 taskbar or Start menu, and right-click → Send to → Desktop to make a shortcut.
 
 ## No-build alternative (easiest of all)
-CipherPie is also a PWA, so you don't actually need an .exe:
+DaRkSiDeNeT is also a PWA, so you don't actually need an .exe:
 1. Open **https://cipherpie.ample.run** in Edge or Chrome.
 2. Click the **Install** icon in the address bar (or menu → *Apps → Install this site*).
 3. It becomes a Start-menu app with its own window and icon — same result, no build.
