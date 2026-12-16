@@ -69,7 +69,7 @@ async def _leave(ws):
 
 
 async def ws_handler(request):
-    ws = web.WebSocketResponse(heartbeat=25, max_msg_size=4 * 1024 * 1024)
+    ws = web.WebSocketResponse(heartbeat=25, max_msg_size=24 * 1024 * 1024)
     await ws.prepare(request)
     joined_room = None
     try:
