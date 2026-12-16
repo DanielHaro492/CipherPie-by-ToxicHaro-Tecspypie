@@ -92,6 +92,10 @@ header .st{font-size:12px;color:var(--dim)}
 .cc.off{background:#fff;color:#111}.cc.hang{background:var(--red);color:#fff}
 .voicebadge{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--dim)}
 .voicebadge .big{font-size:64px}
+#volwrap{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.16);border-radius:30px;padding:0 14px;height:58px;color:#fff;font-size:20px}
+#vol{-webkit-appearance:none;appearance:none;width:110px;height:6px;border-radius:3px;background:rgba(255,255,255,.35);outline:none}
+#vol::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#fff;cursor:pointer}
+#vol::-moz-range-thumb{width:18px;height:18px;border:0;border-radius:50%;background:#fff;cursor:pointer}
 </style></head><body>
 
 <!-- ===== PIN lock ===== -->
@@ -205,6 +209,7 @@ header .st{font-size:12px;color:var(--dim)}
     <button class="cc" id="ccMic" title="Mute">🎙️</button>
     <button class="cc" id="ccCam" title="Camera">🎥</button>
     <button class="cc" id="ccScreen" title="Share screen">🖥️</button>
+    <div id="volwrap" title="Speaker volume">🔊<input type="range" id="vol" min="0" max="100" value="100"></div>
     <button class="cc hang" id="ccHang" title="Hang up">📵</button>
   </div>
 </div>
@@ -469,6 +474,7 @@ $('#leave').onclick=()=>{if(callActive)endCall();if(ws){ws.onclose=null;ws.close
 $('#btnVideo').onclick=()=>startCall(true);
 $('#btnVoice').onclick=()=>startCall(false);
 $('#ccMic').onclick=toggleMic;$('#ccCam').onclick=toggleCam;$('#ccScreen').onclick=shareScreen;$('#ccHang').onclick=()=>endCall();
+$('#vol').oninput=e=>{const v=(+e.target.value)/100;const a=$('#remoteA');if(a)a.volume=v;$('#volwrap').firstChild.textContent=v===0?'🔇':'🔊';};
 $('#inAccept').onclick=acceptCall;$('#inDecline').onclick=declineCall;
 $('#menuBtn').onclick=openMenu;$('#menuClose').onclick=closeMenu;
 $('#menu').addEventListener('click',e=>{if(e.target.id==='menu')closeMenu();});
