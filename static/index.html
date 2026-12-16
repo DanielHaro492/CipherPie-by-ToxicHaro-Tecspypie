@@ -576,7 +576,19 @@ $('#shareBtn').onclick=showShare;
 function clearActiveChat(){if(active&&confirm('Clear this chat? This deletes the saved messages for "'+active.room+'" on this device.')){localStorage.removeItem(histKey(active.room));active.msgsEl.innerHTML='';closeMenu();}}
 $('#clearBtn').onclick=clearActiveChat;
 $('#clearChat').onclick=clearActiveChat;
-$('#notifBtn').onclick=async()=>{try{const p=await Notification.requestPermission();$('#notifBtn').textContent=p==='granted'?'On':'Blocked';}catch(e){}};
+$('#notifBtn').onclick=async()=>{
+  if(!('Notification'in window)||typeof Notification.requestPermission!=='function'){
+    $('#notifBtn').textContent='Not supported';
+    alert("This device doesn't support web notifications. On iPhone, Safari blocks them for web apps like this — you'll just see new messages when you open the app. Notifications do work on Android Chrome and on desktop Chrome/Edge.");
+    return;
+  }
+  try{const p=await Notification.requestPermission();
+    $('#notifBtn').textContent=p==='granted'?'On':(p==='denied'?'Blocked':'Enable');
+    if(p==='granted'){try{new Notification('DaRkSiDeNeT',{body:'Notifications are on.',icon:'/icon.svg'});}catch(e){}}
+    else if(p==='denied')alert("Notifications are blocked for this site. Turn them back on in your browser's settings for this page, then tap Enable again.");
+  }catch(e){$('#notifBtn').textContent='Not supported';}
+};
+(function(){try{if(!('Notification'in window)||typeof Notification.requestPermission!=='function')$('#notifBtn').textContent='N/A';else if(Notification.permission==='granted')$('#notifBtn').textContent='On';else if(Notification.permission==='denied')$('#notifBtn').textContent='Blocked';}catch(e){}})();
 (function(){const sel=$('#ringSel');if(!sel)return;Object.keys(RINGTONES).forEach(k=>{const o=document.createElement('option');o.value=k;o.textContent=RINGTONES[k].label;sel.appendChild(o);});sel.value=ringChoice;})();
 $('#ringSel').onchange=e=>{ringChoice=e.target.value;try{localStorage.setItem('cp.ringtone',ringChoice);}catch(err){}previewRing();};
 $('#ringPreview').onclick=previewRing;
