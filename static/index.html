@@ -196,7 +196,8 @@ header .st{font-size:12px;color:var(--dim)}
 
 <!-- ===== call screen ===== -->
 <div id="call" class="hide">
-  <video id="remoteV" autoplay playsinline></video>
+  <video id="remoteV" autoplay playsinline muted></video>
+  <audio id="remoteA" autoplay></audio>
   <div class="voicebadge hide" id="voiceBadge"><div class="big">🔒📞</div><div id="voiceWho">On a secure call</div></div>
   <video id="localV" autoplay playsinline muted></video>
   <div id="callTop"><div class="nm" id="callName">Friend</div><div class="cst" id="callState">connecting…</div></div>
@@ -371,11 +372,11 @@ const ICE=[
      {urls:'turn:standard.relay.metered.ca:80',username:'YOUR_USER',credential:'YOUR_PASS'} */
 ];
 let pc=null,localStream=null,callActive=false,wantVideo=true,pendingOffer=null,pendingCands=[],camTrack=null;
-async function getMedia(video){return navigator.mediaDevices.getUserMedia({audio:true,video:video?{facingMode:'user'}:false});}
+async function getMedia(video){return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:video?{facingMode:'user'}:false});}
 function makePC(){
   const p=new RTCPeerConnection({iceServers:ICE});
   p.onicecandidate=e=>{if(e.candidate)sendSignal('ice',{cand:e.candidate});};
-  p.ontrack=e=>{$('#remoteV').srcObject=e.streams[0];$('#callState').textContent='connected 🔒';};
+  p.ontrack=e=>{const st=e.streams[0];$('#remoteV').srcObject=st;const ra=$('#remoteA');ra.srcObject=st;ra.play().catch(()=>{});$('#remoteV').play().catch(()=>{});$('#callState').textContent='connected 🔒';};
   p.onconnectionstatechange=()=>{const s=p.connectionState;
     if(s==='connected')$('#callState').textContent='connected 🔒';
     else if(s==='connecting')$('#callState').textContent='connecting…';
@@ -419,7 +420,7 @@ function endCall(tell){
   callActive=false;pendingOffer=null;pendingCands=[];
   if(pc){try{pc.close();}catch(e){}pc=null;}
   if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null;}
-  camTrack=null;$('#remoteV').srcObject=null;$('#localV').srcObject=null;
+  camTrack=null;$('#remoteV').srcObject=null;$('#remoteA').srcObject=null;$('#localV').srcObject=null;
   $('#call').classList.add('hide');$('#incoming').classList.add('hide');
 }
 function toggleMic(){if(!localStream)return;const a=localStream.getAudioTracks()[0];if(!a)return;a.enabled=!a.enabled;$('#ccMic').classList.toggle('off',!a.enabled);$('#ccMic').textContent=a.enabled?'🎙️':'🔇';}
