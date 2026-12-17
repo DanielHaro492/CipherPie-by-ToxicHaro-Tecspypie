@@ -660,8 +660,10 @@ $('#connect').onclick=async()=>{const name=($('#i-name').value||'friend').trim()
     try{await fetch('/rooms',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({room,adminHash})});}catch(e){}
     await openRoom(name,room,'PUBLIC::'+room,{public:true,adminKey:admin});
   }else{
-    const pass=$('#i-pass').value;if(!pass){alert('Enter a passphrase, or switch to Public.');return;}
-    await openRoom(name,room,pass,{public:false});
+    const pass=$('#i-pass').value;
+    let isPub=false;try{const _rr=await fetch('/rooms');const _hit=((await _rr.json()).rooms||[]).find(x=>x.name===room);if(_hit&&_hit.public)isPub=true;}catch(e){}
+    if(isPub){alert('"'+room+'" is a public room — joining without a passphrase.');await openRoom(name,room,'PUBLIC::'+room,{public:true,adminKey:''});}
+    else{if(!pass){alert('Enter a passphrase, or switch to Public.');return;}await openRoom(name,room,pass,{public:false});}
   }
   showChat();requestNotifSilent();};
 function setRoomMode(mode){roomMode=mode;const seg=$('#roomType');if(seg)seg.querySelectorAll('.segbtn').forEach(x=>x.classList.toggle('on',x.dataset.t===mode));$('#privFields').classList.toggle('hide',mode!=='private');$('#pubFields').classList.toggle('hide',mode!=='public');$('#connect').textContent=mode==='public'?'🌐  Enter public room':'🔒  Enter room';}
