@@ -145,6 +145,13 @@ header{background:linear-gradient(180deg, color-mix(in srgb,var(--panel) 90%, #f
 @keyframes cpRise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .msg{animation:cpRise .16s ease both}
 @media (prefers-reduced-motion:reduce){.msg{animation:none}}
+.seg{display:flex;gap:6px;margin:2px 0 4px}
+.segbtn{flex:1;padding:9px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--dim);font-weight:600;cursor:pointer;box-shadow:var(--shadow-sm)}
+.segbtn.on{background:var(--cyan);color:#06121f;border-color:transparent}
+.admrow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.admrow .k{display:flex;gap:6px}
+.dirrow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.dirrow .mc{color:var(--dim);font-size:13px}
 #vol::-moz-range-thumb{width:18px;height:18px;border:0;border-radius:50%;background:#fff;cursor:pointer}
 </style>
 <script>try{var _t=localStorage.getItem('cp.theme');if(_t)document.documentElement.setAttribute('data-theme',_t);}catch(e){}</script></head><body>
@@ -160,9 +167,20 @@ header{background:linear-gradient(180deg, color-mix(in srgb,var(--panel) 90%, #f
   <p class="sub">Private, end-to-end encrypted chat, calls &amp; a shared feed. You and your friends pick the same room name and secret passphrase — nobody else (not even the server) can read it.</p>
   <div class="form">
     <label>Your name</label><input id="i-name" placeholder="e.g. V" autocomplete="off">
+    <div class="seg" id="roomType">
+      <button type="button" class="segbtn on" data-t="private">🔒 Private</button>
+      <button type="button" class="segbtn" data-t="public">🌐 Public</button>
+    </div>
     <label>Room name (everyone uses the same)</label><input id="i-room" placeholder="e.g. me-and-dan" autocomplete="off" autocapitalize="off">
-    <label>Secret passphrase (everyone uses the same)</label><input id="i-pass" type="password" placeholder="a strong shared secret" autocomplete="off">
+    <div id="privFields">
+      <label>Secret passphrase (everyone uses the same)</label><input id="i-pass" type="password" placeholder="a strong shared secret" autocomplete="off">
+    </div>
+    <div id="pubFields" class="hide">
+      <label>Admin key (optional)</label><input id="i-admin" type="password" placeholder="you &amp; Daniel use this to moderate" autocomplete="off">
+      <div class="desc" style="margin:-4px 0 2px">Public rooms are listed for everyone and anyone can join. The admin key unlocks kick / ban / wipe — leave blank for none.</div>
+    </div>
     <button class="go" id="connect">🔒  Enter room</button>
+    <button class="linkbtn" id="browsePublic">🌐 Browse public rooms</button>
     <button class="linkbtn hide" id="setupCancel">Cancel</button>
   </div>
   <button class="iconbtn hide" id="installBtn" style="margin-top:4px">⬇ Install DaRkSiDeNeT as an app</button>
@@ -223,8 +241,31 @@ header{background:linear-gradient(180deg, color-mix(in srgb,var(--panel) 90%, #f
     <div style="display:flex;gap:6px;align-items:center"><select id="ringSel"></select><button class="iconbtn" id="ringPreview" title="Preview">▶</button></div></div>
   <div class="row"><div><div class="lab">Share invite</div><div class="desc">QR / link that fills in the room name (share the passphrase separately)</div></div><button class="iconbtn" id="shareBtn">Show</button></div>
   <div id="shareArea" class="hide"><div id="qrbox"></div><div class="invite" id="inviteLink"></div></div>
+  <div class="row"><div><div class="lab">Admin tools</div><div class="desc">Public rooms only: kick, ban, wipe everyone's chat</div></div><button class="iconbtn" id="adminBtn">Open</button></div>
   <div class="row"><div><div class="lab">Clear chat history</div><div class="desc">Delete saved messages for this room on this device</div></div><button class="iconbtn" id="clearBtn">Clear</button></div>
   <button class="go" id="menuClose" style="width:100%;margin-top:14px">Close</button>
+</div></div>
+
+<div id="adminModal" class="modal hide"><div class="sheet">
+  <h3>🛡 Admin — <span id="admRoom"></span></h3>
+  <div id="admGate">
+    <p class="desc" style="margin:0 0 8px">Enter the admin key to moderate this room.</p>
+    <div class="form" style="max-width:none"><input id="admKey" type="password" placeholder="Admin key" autocomplete="off"><button class="go" id="admEnter">Unlock admin</button></div>
+  </div>
+  <div id="admPanel" class="hide">
+    <div class="desc" style="margin-bottom:4px">People in the room now:</div>
+    <div id="admMembers"></div>
+    <button class="go" id="admWipe" style="width:100%;margin-top:14px;background:var(--red);background-image:none">🧹 Wipe all chat (everyone)</button>
+    <p class="desc" style="margin-top:6px">Wipe clears the feed for everyone and clears each person's chat next time they open the room. Ban blocks a device, but someone determined can clear their data and rejoin.</p>
+  </div>
+  <button class="linkbtn" id="admClose" style="margin-top:12px;width:100%">Close</button>
+</div></div>
+
+<div id="dirModal" class="modal hide"><div class="sheet">
+  <h3>🌐 Public rooms</h3>
+  <div id="dirList"><div class="desc">Loading…</div></div>
+  <button class="linkbtn" id="dirRefresh" style="margin-top:8px">↻ Refresh</button>
+  <button class="go" id="dirClose" style="width:100%;margin-top:8px">Close</button>
 </div></div>
 
 <div id="pinSet" class="modal hide"><div class="sheet">
@@ -265,7 +306,11 @@ header{background:linear-gradient(180deg, color-mix(in srgb,var(--panel) 90%, #f
 <script>
 const $=s=>document.querySelector(s);
 const te=new TextEncoder(), td=new TextDecoder();
-let tabs=[], active=null, feedOpen=false, addingMode=false, emojiTarget='#text';
+let tabs=[], active=null, feedOpen=false, addingMode=false, emojiTarget='#text', roomMode='private';
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function deviceId(){try{let d=localStorage.getItem('cp.did');if(!d){d='d'+Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('cp.did',d);}return d;}catch(e){return 'd0';}}
+function lastWipe(room){try{return +(localStorage.getItem('cp.wipe.'+room)||0);}catch(e){return 0;}}
+function wipeLocal(S,t){try{localStorage.removeItem('cp.hist.'+S.room);localStorage.setItem('cp.wipe.'+S.room,String(t||Date.now()));}catch(e){}if(S.msgsEl)S.msgsEl.innerHTML='';if(active===S){sysIn(S,'— chat wiped by admin —');if(feedOpen)fetchFeed();}}
 
 /* ---------- crypto ---------- */
 function b64(a){let s='';const b=new Uint8Array(a);for(let i=0;i<b.length;i++)s+=String.fromCharCode(b[i]);return btoa(s);}
@@ -346,8 +391,10 @@ function closeTab(S){try{if(S.ws){S.ws.onclose=null;S.ws.close();}}catch(e){}
   if(!tabs.length){location.reload();return;}
   if(active===S)switchTo(tabs[0]);}
 
-async function openRoom(name,room,pass){
+async function openRoom(name,room,pass,opts){opts=opts||{};
   const key=await deriveKey(pass,room);const S=newSession(name,room,key);
+  S.public=!!opts.public;S.adminKey=opts.adminKey||'';S.members=[];
+  if(S.public){S.tabBtn.querySelector('.nm').textContent='🌐 '+room;}
   S.safety=await safetyCode(pass,room);
   let hist=pruneExpired(loadHist(room));saveHist(room,hist);
   for(const e of hist){try{renderMsg(S,await decEnv(key,e),e.mine,e.t);}catch(err){}}
@@ -357,7 +404,7 @@ async function openRoom(name,room,pass){
 function openWS(S){
   const proto=location.protocol==='https:'?'wss':'ws';
   S.ws=new WebSocket(proto+'://'+location.host+'/ws');
-  S.ws.onopen=()=>{S.connected=true;if(active===S)updateHeader();S.ws.send(JSON.stringify({type:'join',room:S.room,name:S.name}));};
+  S.ws.onopen=()=>{S.connected=true;if(active===S)updateHeader();if(!S.pid)S.pid='p'+Math.random().toString(36).slice(2,10);S.ws.send(JSON.stringify({type:'join',room:S.room,name:S.name,pid:S.pid,did:deviceId(),public:S.public}));};
   S.ws.onclose=()=>{S.connected=false;if(active===S)updateHeader();if(tabs.includes(S))setTimeout(()=>{if(tabs.includes(S))openWS(S);},2000);};
   S.ws.onerror=()=>{};
   S.ws.onmessage=ev=>onWsMessage(S,ev);
@@ -365,12 +412,17 @@ function openWS(S){
 async function onWsMessage(S,ev){
   let d;try{d=JSON.parse(ev.data);}catch(e){return;}
   if(d.type==='joined'||d.type==='presence'){
-    S.peers=d.users||[];S.connected=true;
+    S.peers=d.users||[];S.members=d.members||[];S.connected=true;
+    if(d.type==='joined'&&(d.wiped_at||0)>lastWipe(S.room))wipeLocal(S,d.wiped_at);
     if(d.type==='presence'&&d.event==='joined')sysIn(S,(d.name||'Someone')+' joined','join');
     if(d.type==='presence'&&d.event==='left'){sysIn(S,(d.name||'Someone')+' left','leave');if(callS===S&&callActive)endCall(false);}
-    if(active===S){updateHeader();updateOnline();}
+    if(active===S){updateHeader();updateOnline();if(!$('#adminModal').classList.contains('hide'))renderAdminMembers();}
     return;
   }
+  if(d.type==='banned'){S.removed=true;if(active===S)alert('You are banned from this room.');closeTab(S);return;}
+  if(d.type==='kicked'){S.removed=true;if(active===S)alert('You were removed from this room by an admin.');closeTab(S);return;}
+  if(d.type==='wiped'){wipeLocal(S,d.t);return;}
+  if(d.type==='adminkick'){return;}
   if(d.type==='error'){sysIn(S,'Server: '+d.error);return;}
   if(d.type==='feedping'){if(active===S&&feedOpen)fetchFeed();return;}
   if(d.type==='rtc'){try{await onSignal(S,await decEnv(S.key,d));}catch(e){}return;}
@@ -578,10 +630,37 @@ function showChat(){$('#setup').classList.add('hide');['#hdr','#tabs','#online',
   if(!feedOpen)$('#bar').classList.remove('hide');}
 
 /* ---------- events ---------- */
-$('#connect').onclick=async()=>{const name=($('#i-name').value||'friend').trim().slice(0,40);const room=($('#i-room').value||'').trim().slice(0,64);const pass=$('#i-pass').value;
-  if(!room||!pass){alert('Enter a room name and passphrase.');return;}if(!crypto.subtle){alert('Open the page over https for secure crypto.');return;}
+$('#connect').onclick=async()=>{const name=($('#i-name').value||'friend').trim().slice(0,40);const room=($('#i-room').value||'').trim().slice(0,64);
+  if(!room){alert('Enter a room name.');return;}if(!crypto.subtle){alert('Open the page over https for secure crypto.');return;}
   try{localStorage.setItem('cp.name',name);localStorage.setItem('cp.room',room);}catch(e){}ensureAudio();
-  await openRoom(name,room,pass);showChat();requestNotifSilent();};
+  if(roomMode==='public'){
+    const admin=$('#i-admin').value;let adminHash='';if(admin)adminHash=await sha256hex('cpadmin|'+admin);
+    try{await fetch('/rooms',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({room,adminHash})});}catch(e){}
+    await openRoom(name,room,'PUBLIC::'+room,{public:true,adminKey:admin});
+  }else{
+    const pass=$('#i-pass').value;if(!pass){alert('Enter a passphrase, or switch to Public.');return;}
+    await openRoom(name,room,pass,{public:false});
+  }
+  showChat();requestNotifSilent();};
+(function(){const seg=$('#roomType');if(!seg)return;seg.querySelectorAll('.segbtn').forEach(b=>{b.onclick=()=>{roomMode=b.dataset.t;seg.querySelectorAll('.segbtn').forEach(x=>x.classList.toggle('on',x===b));$('#privFields').classList.toggle('hide',roomMode!=='private');$('#pubFields').classList.toggle('hide',roomMode!=='public');$('#connect').textContent=roomMode==='public'?'🌐  Enter public room':'🔒  Enter room';};});})();
+async function loadDir(){const list=$('#dirList');list.innerHTML='<div class="desc">Loading…</div>';let rooms=[];try{const r=await fetch('/rooms');rooms=(await r.json()).rooms||[];}catch(e){list.innerHTML='<div class="desc">Couldn\'t reach the server.</div>';return;}
+  if(!rooms.length){list.innerHTML='<div class="desc">No public rooms yet — make one with the Public toggle.</div>';return;}
+  list.innerHTML='';rooms.forEach(r=>{const row=document.createElement('div');row.className='dirrow';const left=document.createElement('div');left.innerHTML='<div style="font-weight:600">'+esc(r.name)+'</div><div class="mc">'+(r.members||0)+' online</div>';const j=document.createElement('button');j.className='iconbtn';j.textContent='Join';j.onclick=()=>joinPublic(r.name);row.appendChild(left);row.appendChild(j);list.appendChild(row);});}
+async function joinPublic(room){const name=(($('#i-name').value||localStorage.getItem('cp.name')||'friend').trim().slice(0,40))||'friend';$('#dirModal').classList.add('hide');ensureAudio();if(tabs.some(t=>t.room===room&&t.public)){const ex=tabs.find(t=>t.room===room&&t.public);switchTo(ex);showChat();return;}await openRoom(name,room,'PUBLIC::'+room,{public:true,adminKey:''});showChat();requestNotifSilent();}
+$('#browsePublic').onclick=()=>{$('#dirModal').classList.remove('hide');loadDir();};
+$('#dirRefresh').onclick=loadDir;
+$('#dirClose').onclick=()=>$('#dirModal').classList.add('hide');
+function openAdmin(){if(!active){return;}if(!active.public){alert('Admin tools are for public rooms. This room is private — you control access with the passphrase.');return;}closeMenu();$('#admRoom').textContent=active.room;$('#adminModal').classList.remove('hide');if(active.adminKey){$('#admKey').value=active.adminKey;verifyAdmin();}else{$('#admGate').classList.remove('hide');$('#admPanel').classList.add('hide');$('#admKey').value='';$('#admKey').focus();}}
+async function verifyAdmin(){const key=$('#admKey').value;if(!key){alert('Enter the admin key.');return;}let ok=false;try{const r=await fetch('/admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({room:active.room,action:'verify',adminKey:key})});ok=(await r.json()).ok;}catch(e){}
+  if(!ok){alert('Wrong admin key (or this room has no admin key set).');return;}active.adminKey=key;$('#admGate').classList.add('hide');$('#admPanel').classList.remove('hide');renderAdminMembers();}
+function renderAdminMembers(){const box=$('#admMembers');if(!box||!active)return;const mem=active.members||[];box.innerHTML='';if(!mem.length){box.innerHTML='<div class="desc">Nobody else is connected right now.</div>';return;}
+  mem.forEach(m=>{if(m.pid===active.pid)return;const row=document.createElement('div');row.className='admrow';const nm=document.createElement('div');nm.textContent=m.name||'friend';const k=document.createElement('div');k.className='k';const kick=document.createElement('button');kick.className='iconbtn';kick.textContent='Kick';kick.onclick=()=>adminDo('kick',m.pid);const ban=document.createElement('button');ban.className='iconbtn';ban.textContent='Ban';ban.style.color='var(--red)';ban.onclick=()=>{if(confirm('Ban '+(m.name||'this person')+'? They\'ll be blocked from rejoining on this device.'))adminDo('ban',m.pid);};k.appendChild(kick);k.appendChild(ban);row.appendChild(nm);row.appendChild(k);box.appendChild(row);});
+  if(!box.children.length)box.innerHTML='<div class="desc">Nobody else is connected right now.</div>';}
+async function adminDo(action,target){if(!active||!active.adminKey)return;try{const r=await fetch('/admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({room:active.room,action,target,adminKey:active.adminKey})});const j=await r.json();if(!j.ok){alert(j.error||'Action failed.');return;}}catch(e){alert('Couldn\'t reach the server.');return;}setTimeout(renderAdminMembers,400);}
+$('#adminBtn').onclick=openAdmin;
+$('#admEnter').onclick=verifyAdmin;
+$('#admClose').onclick=()=>$('#adminModal').classList.add('hide');
+$('#admWipe').onclick=async()=>{if(!active||!active.adminKey)return;if(!confirm('Wipe ALL chat in "'+active.room+'" for everyone? This clears the feed and clears each person\'s chat. It can\'t be undone.'))return;await adminDo('wipe','');alert('Wiped.');};
 $('#setupCancel').onclick=()=>{$('#setup').classList.add('hide');showChat();};
 $('#addTab').onclick=()=>showSetup(true);
 $('#send').onclick=sendText;

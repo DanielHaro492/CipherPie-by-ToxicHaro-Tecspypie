@@ -35,7 +35,7 @@ os.makedirs(DATA_DIR, exist_ok=True)
 
 ROOMS = defaultdict(set)   # room code -> set of websockets
 PEERS = {}                 # ws -> {"room","name"}
-MAX_PER_ROOM = 12
+MAX_PER_ROOM = 50
 MAX_FEED_ITEMS = 2000
 
 
@@ -46,6 +46,15 @@ async def index(request):
 
 def _names(room):
     return [PEERS[w]["name"] for w in ROOMS.get(room, ()) if w in PEERS]
+
+
+def _members(room):
+    out = []
+    for w in ROOMS.get(room, ()):
+        info = PEERS.get(w)
+        if info:
+            out.append({"name": info["name"], "pid": info.get("pid", "")})
+    return out
 
 
 async def _broadcast(room, payload, exclude=None):
@@ -68,7 +77,8 @@ async def _leave(ws):
         ROOMS.pop(room, None)
     else:
         await _broadcast(room, {"type": "presence", "event": "left", "name": name,
-                                "count": len(ROOMS.get(room, ())), "users": _names(room)})
+                                "count": len(ROOMS.get(room, ())), "users": _names(room),
+                                "members": _members(room)})
 
 
 async def ws_handler(request):
@@ -90,17 +100,30 @@ async def ws_handler(request):
             if mtype == "join":
                 room = str(data.get("room", ""))[:64].strip()
                 name = str(data.get("name", "friend"))[:40]
+                pid = str(data.get("pid", ""))[:40]
+                did = str(data.get("did", ""))[:80]
                 if not room:
                     await ws.send_json({"type": "error", "error": "no room code"})
+                    continue
+                reg = await _reg_load()
+                meta = reg.get(room) or {}
+                if did and did in meta.get("bans", []):
+                    await ws.send_json({"type": "banned"})
+                    try:
+                        await ws.close()
+                    except Exception:
+                        pass
                     continue
                 if len(ROOMS.get(room, ())) >= MAX_PER_ROOM:
                     await ws.send_json({"type": "error", "error": "room full"})
                     continue
                 ROOMS[room].add(ws)
-                PEERS[ws] = {"room": room, "name": name}
-                await ws.send_json({"type": "joined", "count": len(ROOMS[room]), "users": _names(room)})
+                PEERS[ws] = {"room": room, "name": name, "pid": pid, "did": did}
+                await ws.send_json({"type": "joined", "count": len(ROOMS[room]), "users": _names(room),
+                                    "members": _members(room), "wiped_at": meta.get("wiped_at", 0)})
                 await _broadcast(room, {"type": "presence", "event": "joined", "name": name,
-                                        "count": len(ROOMS[room]), "users": _names(room)}, exclude=ws)
+                                        "count": len(ROOMS[room]), "users": _names(room),
+                                        "members": _members(room)}, exclude=ws)
                 continue
 
             if ws not in PEERS:
@@ -217,7 +240,9 @@ async def feed_get(request):
     except Exception:
         return web.json_response({"items": []})
     items = _parse(text)
-    return web.json_response({"items": items[-MAX_FEED_ITEMS:]})
+    reg = await _reg_load()
+    meta = reg.get(room) or {}
+    return web.json_response({"items": items[-MAX_FEED_ITEMS:], "wiped_at": meta.get("wiped_at", 0)})
 
 
 async def feed_post(request):
@@ -244,6 +269,159 @@ async def feed_post(request):
         except Exception:
             return web.json_response({"ok": False, "error": "store failed"}, status=500)
     return web.json_response({"ok": True, "id": rec["_id"], "t": rec["_t"]})
+
+
+# -------------------- public rooms registry + admin (bucket-backed) --------------------
+REG_KEY = "public_rooms.json"
+_reg_lock = asyncio.Lock()
+_reg_cache = {"t": 0.0, "data": {}}
+
+
+def _reg_read_raw():
+    cli = _s3()
+    if cli is not None:
+        try:
+            obj = cli.get_object(Bucket=S3_BUCKET, Key=REG_KEY)
+            return obj["Body"].read().decode("utf-8")
+        except Exception as e:
+            if "NoSuchKey" in str(e) or "404" in str(e) or "Not Found" in str(e):
+                return "{}"
+            raise
+    path = os.path.join(DATA_DIR, "public_rooms.json")
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    return "{}"
+
+
+def _reg_write_raw(text):
+    cli = _s3()
+    if cli is not None:
+        cli.put_object(Bucket=S3_BUCKET, Key=REG_KEY,
+                       Body=text.encode("utf-8"), ContentType="application/json")
+        return
+    with open(os.path.join(DATA_DIR, "public_rooms.json"), "w", encoding="utf-8") as f:
+        f.write(text)
+
+
+def _reg_parse(text):
+    try:
+        d = json.loads(text or "{}")
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+
+async def _reg_load(force=False):
+    now = time.time()
+    if not force and _reg_cache["t"] and (now - _reg_cache["t"]) < 5:
+        return _reg_cache["data"]
+    loop = asyncio.get_event_loop()
+    try:
+        text = await loop.run_in_executor(None, _reg_read_raw)
+    except Exception:
+        text = "{}"
+    _reg_cache["data"] = _reg_parse(text)
+    _reg_cache["t"] = now
+    return _reg_cache["data"]
+
+
+def _check_admin(meta, key):
+    ah = (meta or {}).get("adminHash", "")
+    if not ah:
+        return False
+    return hashlib.sha256(("cpadmin|" + (key or "")).encode("utf-8")).hexdigest() == ah
+
+
+async def rooms_list(request):
+    reg = await _reg_load()
+    out = [{"name": name, "members": len(ROOMS.get(name, ()))} for name in reg]
+    out.sort(key=lambda r: (-r["members"], r["name"].lower()))
+    return web.json_response({"rooms": out})
+
+
+async def rooms_register(request):
+    try:
+        data = await request.json()
+    except Exception:
+        return web.json_response({"ok": False}, status=400)
+    name = str(data.get("room", ""))[:64].strip()
+    admin_hash = str(data.get("adminHash", ""))[:128]
+    if not name:
+        return web.json_response({"ok": False, "error": "no room"}, status=400)
+    loop = asyncio.get_event_loop()
+    async with _reg_lock:
+        reg = _reg_parse(await loop.run_in_executor(None, _reg_read_raw))
+        meta = reg.get(name)
+        if not meta:
+            reg[name] = {"created": int(time.time() * 1000), "adminHash": admin_hash,
+                         "bans": [], "wiped_at": 0}
+        elif admin_hash and not meta.get("adminHash"):
+            meta["adminHash"] = admin_hash
+        await loop.run_in_executor(None, _reg_write_raw, json.dumps(reg))
+        _reg_cache["data"] = reg
+        _reg_cache["t"] = time.time()
+    return web.json_response({"ok": True})
+
+
+async def admin_action(request):
+    try:
+        data = await request.json()
+    except Exception:
+        return web.json_response({"ok": False}, status=400)
+    room = str(data.get("room", ""))[:64].strip()
+    action = str(data.get("action", ""))
+    target = str(data.get("target", ""))[:60]
+    key = str(data.get("adminKey", ""))
+    loop = asyncio.get_event_loop()
+    wiped_at = 0
+    async with _reg_lock:
+        reg = _reg_parse(await loop.run_in_executor(None, _reg_read_raw))
+        meta = reg.get(room)
+        if not meta:
+            return web.json_response({"ok": False, "error": "no such room"}, status=404)
+        if not _check_admin(meta, key):
+            return web.json_response({"ok": False, "error": "bad admin key"}, status=403)
+        if action == "verify":
+            return web.json_response({"ok": True})
+        mutated = False
+        if action == "ban":
+            did = None
+            for w in ROOMS.get(room, ()):
+                info = PEERS.get(w)
+                if info and info.get("pid") == target:
+                    did = info.get("did")
+                    break
+            if did and did not in meta["bans"]:
+                meta["bans"].append(did)
+                meta["bans"] = meta["bans"][-500:]
+                mutated = True
+        elif action == "wipe":
+            meta["wiped_at"] = int(time.time() * 1000)
+            wiped_at = meta["wiped_at"]
+            mutated = True
+        if mutated:
+            await loop.run_in_executor(None, _reg_write_raw, json.dumps(reg))
+            _reg_cache["data"] = reg
+            _reg_cache["t"] = time.time()
+    if action in ("kick", "ban"):
+        for w in list(ROOMS.get(room, ())):
+            info = PEERS.get(w)
+            if info and info.get("pid") == target:
+                try:
+                    await w.send_json({"type": "kicked", "reason": action})
+                    await w.close()
+                except Exception:
+                    pass
+        await _broadcast(room, {"type": "adminkick", "target": target, "action": action})
+    elif action == "wipe":
+        async with _feed_lock(room):
+            try:
+                await loop.run_in_executor(None, _write_raw, room, "")
+            except Exception:
+                pass
+        await _broadcast(room, {"type": "wiped", "t": wiped_at})
+    return web.json_response({"ok": True})
 
 
 _icon_png = None
@@ -295,6 +473,9 @@ def make_app():
     app.router.add_get("/ws", ws_handler)
     app.router.add_get("/feed", feed_get)
     app.router.add_post("/feed", feed_post)
+    app.router.add_get("/rooms", rooms_list)
+    app.router.add_post("/rooms", rooms_register)
+    app.router.add_post("/admin", admin_action)
     app.router.add_get("/apple-touch-icon.png", apple_icon)
     app.router.add_get("/health", health)
     app.router.add_static("/", STATIC, show_index=False)
