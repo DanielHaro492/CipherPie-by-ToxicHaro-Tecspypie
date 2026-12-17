@@ -241,6 +241,7 @@ header{background:linear-gradient(180deg, color-mix(in srgb,var(--panel) 90%, #f
     <div style="display:flex;gap:6px;align-items:center"><select id="ringSel"></select><button class="iconbtn" id="ringPreview" title="Preview">▶</button></div></div>
   <div class="row"><div><div class="lab">Share invite</div><div class="desc">QR / link that fills in the room name (share the passphrase separately)</div></div><button class="iconbtn" id="shareBtn">Show</button></div>
   <div id="shareArea" class="hide"><div id="qrbox"></div><div class="invite" id="inviteLink"></div></div>
+  <div class="row"><div><div class="lab">Remember my rooms</div><div class="desc">Re-open your rooms automatically next time. Saves room passphrases on this device — set an app password to protect them.</div></div><button class="iconbtn" id="rememberBtn">On</button></div>
   <div class="row"><div><div class="lab">Admin tools</div><div class="desc">Public rooms only: kick, ban, wipe everyone's chat</div></div><button class="iconbtn" id="adminBtn">Open</button></div>
   <div class="row"><div><div class="lab">Clear chat history</div><div class="desc">Delete saved messages for this room on this device</div></div><button class="iconbtn" id="clearBtn">Clear</button></div>
   <button class="go" id="menuClose" style="width:100%;margin-top:14px">Close</button>
@@ -387,20 +388,31 @@ function switchTo(S){active=S;tabs.forEach(x=>{x.msgsEl.classList.toggle('hide',
   if(feedOpen)fetchFeed();$('#text').focus();}
 function closeTab(S){try{if(S.ws){S.ws.onclose=null;S.ws.close();}}catch(e){}
   if(callS===S)endCall();
-  S.msgsEl.remove();S.tabBtn.remove();tabs=tabs.filter(x=>x!==S);
+  S.msgsEl.remove();S.tabBtn.remove();tabs=tabs.filter(x=>x!==S);saveSessions();
   if(!tabs.length){location.reload();return;}
   if(active===S)switchTo(tabs[0]);}
 
 async function openRoom(name,room,pass,opts){opts=opts||{};
   const key=await deriveKey(pass,room);const S=newSession(name,room,key);
-  S.public=!!opts.public;S.adminKey=opts.adminKey||'';S.members=[];
+  S.public=!!opts.public;S.adminKey=opts.adminKey||'';S.members=[];S.pass=pass;
   if(S.public){S.tabBtn.querySelector('.nm').textContent='🌐 '+room;}
   S.safety=await safetyCode(pass,room);
   let hist=pruneExpired(loadHist(room));saveHist(room,hist);
   for(const e of hist){try{renderMsg(S,await decEnv(key,e),e.mine,e.t);}catch(err){}}
   if(hist.length)sysIn(S,'— saved messages above —');
-  tabs.push(S);openWS(S);switchTo(S);
+  tabs.push(S);openWS(S);switchTo(S);saveSessions();
 }
+function rememberOn(){try{return localStorage.getItem('cp.remember')!=='0';}catch(e){return true;}}
+function saveSessions(){try{if(!rememberOn()){localStorage.removeItem('cp.sessions');return;}
+  localStorage.setItem('cp.sessions',JSON.stringify(tabs.map(S=>({room:S.room,name:S.name,public:!!S.public,pass:S.public?'':(S.pass||''),adminKey:S.adminKey||''}))));}catch(e){}}
+function restoreSessions(){let list=[];try{list=JSON.parse(localStorage.getItem('cp.sessions')||'[]');}catch(e){}
+  if(!Array.isArray(list)||!list.length)return false;
+  showChat();let n=0;
+  list.forEach(s=>{if(!s||!s.room)return;
+    if(s.public){openRoom(s.name||'friend',s.room,'PUBLIC::'+s.room,{public:true,adminKey:s.adminKey||''});n++;}
+    else if(s.pass){openRoom(s.name||'friend',s.room,s.pass,{public:false});n++;}});
+  return n>0;}
+function startApp(){ensureAudio();if(!(rememberOn()&&restoreSessions()))showSetup(false);}
 function openWS(S){
   const proto=location.protocol==='https:'?'wss':'ws';
   S.ws=new WebSocket(proto+'://'+location.host+'/ws');
@@ -623,7 +635,7 @@ async function showShare(){if(!active)return;const url=location.origin+'/?room='
   catch(e){box.innerHTML='<div style="color:#333;font-size:12px;padding:20px">QR needs a connection — use the link below.</div>';}}
 function applyTheme(t){const ok=['midnight','crimson','matrix','amber','violet'].includes(t)?t:'midnight';const r=document.documentElement;r.setAttribute('data-theme',ok);try{localStorage.setItem('cp.theme',ok);}catch(e){}const s=$('#themeSel');if(s)s.value=ok;const m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',getComputedStyle(r).getPropertyValue('--bg').trim()||'#0b1020');}
 function pinSet(){return localStorage.getItem('cp.pinhash');}
-function checkPin(){if(pinSet()){$('#pinlock').classList.remove('hide');$('#pinInput').focus();}else showSetup(false);}
+function checkPin(){if(pinSet()){$('#pinlock').classList.remove('hide');$('#pinInput').focus();}else startApp();}
 function showSetup(adding){addingMode=adding;$('#pinlock').classList.add('hide');$('#setup').classList.remove('hide');
   $('#setupCancel').classList.toggle('hide',!adding||!tabs.length);if(adding){$('#i-room').value='';$('#i-pass').value='';}}
 function showChat(){$('#setup').classList.add('hide');['#hdr','#tabs','#online','#msgwrap'].forEach(s=>$(s).classList.remove('hide'));
@@ -657,6 +669,9 @@ function renderAdminMembers(){const box=$('#admMembers');if(!box||!active)return
   mem.forEach(m=>{if(m.pid===active.pid)return;const row=document.createElement('div');row.className='admrow';const nm=document.createElement('div');nm.textContent=m.name||'friend';const k=document.createElement('div');k.className='k';const kick=document.createElement('button');kick.className='iconbtn';kick.textContent='Kick';kick.onclick=()=>adminDo('kick',m.pid);const ban=document.createElement('button');ban.className='iconbtn';ban.textContent='Ban';ban.style.color='var(--red)';ban.onclick=()=>{if(confirm('Ban '+(m.name||'this person')+'? They\'ll be blocked from rejoining on this device.'))adminDo('ban',m.pid);};k.appendChild(kick);k.appendChild(ban);row.appendChild(nm);row.appendChild(k);box.appendChild(row);});
   if(!box.children.length)box.innerHTML='<div class="desc">Nobody else is connected right now.</div>';}
 async function adminDo(action,target){if(!active||!active.adminKey)return;try{const r=await fetch('/admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({room:active.room,action,target,adminKey:active.adminKey})});const j=await r.json();if(!j.ok){alert(j.error||'Action failed.');return;}}catch(e){alert('Couldn\'t reach the server.');return;}setTimeout(renderAdminMembers,400);}
+function updateRememberBtn(){const b=$('#rememberBtn');if(b)b.textContent=rememberOn()?'On':'Off';}
+$('#rememberBtn').onclick=()=>{try{localStorage.setItem('cp.remember',rememberOn()?'0':'1');}catch(e){}updateRememberBtn();if(rememberOn())saveSessions();else{try{localStorage.removeItem('cp.sessions');}catch(e){}}};
+updateRememberBtn();
 $('#adminBtn').onclick=openAdmin;
 $('#admEnter').onclick=verifyAdmin;
 $('#admClose').onclick=()=>$('#adminModal').classList.add('hide');
@@ -705,7 +720,7 @@ $('#ringPreview').onclick=previewRing;
 $('#setPinBtn').onclick=()=>{$('#pinSet').classList.remove('hide');$('#pinNew').focus();};
 $('#pinCancel').onclick=()=>$('#pinSet').classList.add('hide');
 $('#pinSave').onclick=async()=>{const v=$('#pinNew').value.trim();if(v)localStorage.setItem('cp.pinhash',await sha256hex('cp|'+v));else localStorage.removeItem('cp.pinhash');$('#pinNew').value='';$('#pinSet').classList.add('hide');alert(v?'PIN set.':'PIN removed.');};
-$('#pinUnlock').onclick=async()=>{const v=$('#pinInput').value.trim();if(await sha256hex('cp|'+v)===pinSet())showSetup(false);else{alert('Wrong PIN.');$('#pinInput').value='';}};
+$('#pinUnlock').onclick=async()=>{const v=$('#pinInput').value.trim();if(await sha256hex('cp|'+v)===pinSet())startApp();else{alert('Wrong PIN.');$('#pinInput').value='';}};
 $('#pinInput').addEventListener('keydown',e=>{if(e.key==='Enter')$('#pinUnlock').click();});
 function requestNotifSilent(){}
 

@@ -1,6 +1,6 @@
 // DaRkSiDeNeT service worker — caches the app shell so it installs & opens offline.
 // It never caches messages (those are live over the socket and encrypted).
-const CACHE = 'cipherpie-v20';
+const CACHE = 'cipherpie-v21';
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg', '/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
