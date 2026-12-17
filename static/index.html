@@ -154,9 +154,17 @@ header{background:linear-gradient(180deg, color-mix(in srgb,var(--panel) 90%, #f
 .dirrow .mc{color:var(--dim);font-size:13px}
 #savedWrap{width:100%;max-width:360px;margin:4px auto 10px}
 .savedLabel{text-align:left;font-size:13px;color:var(--dim);font-weight:600;margin:2px 4px 4px}
+html[data-bubble="pill"] .msg{border-radius:20px}
+html[data-bubble="pill"] .msg.me{border-bottom-right-radius:20px}
+html[data-bubble="pill"] .msg.them{border-bottom-left-radius:20px}
+html[data-bubble="square"] .msg{border-radius:5px}
+html[data-bubble="square"] .msg.me{border-bottom-right-radius:5px}
+html[data-bubble="square"] .msg.them{border-bottom-left-radius:5px}
+html[data-bubble="outline"] .msg.me{background:transparent;background-image:none;border:1.5px solid var(--accent);color:var(--ink)}
+html[data-bubble="outline"] .msg.them{background:transparent;border:1.5px solid var(--line)}
 #vol::-moz-range-thumb{width:18px;height:18px;border:0;border-radius:50%;background:#fff;cursor:pointer}
 </style>
-<script>try{var _t=localStorage.getItem('cp.theme');if(_t)document.documentElement.setAttribute('data-theme',_t);}catch(e){}</script></head><body>
+<script>try{var _t=localStorage.getItem('cp.theme');if(_t)document.documentElement.setAttribute('data-theme',_t);var _b=localStorage.getItem('cp.bubble');if(_b)document.documentElement.setAttribute('data-bubble',_b);}catch(e){}</script></head><body>
 
 <section id="pinlock" class="center hide">
   <div class="logo">🥧🔒</div><h1>DaRkSiDeNeT</h1><p class="sub">Enter your password to unlock the app.</p>
@@ -236,6 +244,8 @@ header{background:linear-gradient(180deg, color-mix(in srgb,var(--panel) 90%, #f
   <h3>DaRkSiDeNeT settings</h3>
   <div class="row"><div><div class="lab">Theme</div><div class="desc">Colour &amp; look of the app</div></div>
     <select id="themeSel"><option value="midnight">Midnight (default)</option><option value="crimson">Crimson — black &amp; red</option><option value="matrix">Matrix — black &amp; green</option><option value="amber">Amber — black &amp; gold</option><option value="violet">Violet</option></select></div>
+  <div class="row"><div><div class="lab">Chat bubbles</div><div class="desc">Shape &amp; style of message bubbles</div></div>
+    <select id="bubbleSel"><option value="rounded">Rounded (default)</option><option value="pill">Pill</option><option value="square">Square</option><option value="outline">Outline</option></select></div>
   <div class="row"><div><div class="lab">Browse all rooms</div><div class="desc">See and join every room (public &amp; private)</div></div><button class="iconbtn" id="browseMenuBtn">Open</button></div>
   <div class="row"><div><div class="lab">Safety code</div><div class="desc">Compare with your friends to confirm nobody's listening</div></div></div>
   <div class="code" id="safetyCode">…</div>
@@ -761,6 +771,9 @@ window.addEventListener('appinstalled',()=>$('#installBtn').classList.add('hide'
 buildEmoji();
 $('#themeSel').onchange=e=>applyTheme(e.target.value);
 applyTheme(localStorage.getItem('cp.theme')||'midnight');
+function applyBubble(b){const ok=['rounded','pill','square','outline'].includes(b)?b:'rounded';document.documentElement.setAttribute('data-bubble',ok);try{localStorage.setItem('cp.bubble',ok);}catch(e){}const s=$('#bubbleSel');if(s)s.value=ok;}
+$('#bubbleSel').onchange=e=>applyBubble(e.target.value);
+applyBubble(localStorage.getItem('cp.bubble')||'rounded');
 checkPin();
 </script>
 </body></html>
