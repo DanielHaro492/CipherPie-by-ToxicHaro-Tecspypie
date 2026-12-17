@@ -195,6 +195,7 @@ header{background:linear-gradient(180deg, color-mix(in srgb,var(--panel) 90%, #f
 <header id="hdr" class="hide">
   <div><div class="rm" id="h-room">room</div><div class="st"><span class="dot" id="h-dot"></span><span id="h-status">connecting…</span></div></div>
   <div class="spacer"></div>
+  <button class="iconbtn" id="roomsBtn" title="All rooms">🌐</button>
   <button class="iconbtn" id="feedToggle" title="News feed">📰</button>
   <button class="callbtn" id="btnVideo" title="Video call" disabled>🎥</button>
   <button class="callbtn" id="btnVoice" title="Voice call" disabled>📞</button>
@@ -679,6 +680,7 @@ async function loadDir(){const list=$('#dirList');list.innerHTML='<div class="de
 async function joinPublic(room){const name=(($('#i-name').value||localStorage.getItem('cp.name')||'friend').trim().slice(0,40))||'friend';$('#dirModal').classList.add('hide');ensureAudio();if(tabs.some(t=>t.room===room&&t.public)){const ex=tabs.find(t=>t.room===room&&t.public);switchTo(ex);showChat();return;}await openRoom(name,room,'PUBLIC::'+room,{public:true,adminKey:''});showChat();requestNotifSilent();}
 $('#browsePublic').onclick=()=>{$('#dirModal').classList.remove('hide');loadDir();};
 $('#browseMenuBtn').onclick=()=>{closeMenu();$('#dirModal').classList.remove('hide');loadDir();};
+$('#roomsBtn').onclick=()=>{$('#dirModal').classList.remove('hide');loadDir();};
 $('#dirRefresh').onclick=loadDir;
 $('#dirClose').onclick=()=>$('#dirModal').classList.add('hide');
 function openAdmin(){if(!active){return;}if(!active.public){alert('Admin tools are for public rooms. This room is private — you control access with the passphrase.');return;}closeMenu();$('#admRoom').textContent=active.room;$('#adminModal').classList.remove('hide');if(active.adminKey){$('#admKey').value=active.adminKey;verifyAdmin();}else{$('#admGate').classList.remove('hide');$('#admPanel').classList.add('hide');$('#admKey').value='';$('#admKey').focus();}}
