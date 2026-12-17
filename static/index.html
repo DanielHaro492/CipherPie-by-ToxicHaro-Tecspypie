@@ -235,6 +235,7 @@ header{background:linear-gradient(180deg, color-mix(in srgb,var(--panel) 90%, #f
   <h3>DaRkSiDeNeT settings</h3>
   <div class="row"><div><div class="lab">Theme</div><div class="desc">Colour &amp; look of the app</div></div>
     <select id="themeSel"><option value="midnight">Midnight (default)</option><option value="crimson">Crimson — black &amp; red</option><option value="matrix">Matrix — black &amp; green</option><option value="amber">Amber — black &amp; gold</option><option value="violet">Violet</option></select></div>
+  <div class="row"><div><div class="lab">Browse all rooms</div><div class="desc">See and join every room (public &amp; private)</div></div><button class="iconbtn" id="browseMenuBtn">Open</button></div>
   <div class="row"><div><div class="lab">Safety code</div><div class="desc">Compare with your friends to confirm nobody's listening</div></div></div>
   <div class="code" id="safetyCode">…</div>
   <div class="row"><div><div class="lab">Disappearing messages</div><div class="desc">Auto-delete new messages after…</div></div>
@@ -673,6 +674,7 @@ async function loadDir(){const list=$('#dirList');list.innerHTML='<div class="de
   list.innerHTML='';rooms.forEach(r=>{const row=document.createElement('div');row.className='dirrow';const left=document.createElement('div');left.innerHTML='<div style="font-weight:600">'+(r.public?'🌐 ':'🔒 ')+esc(r.name)+'</div><div class="mc">'+(r.members||0)+' online · '+(r.public?'public':'private — passphrase needed')+'</div>';const j=document.createElement('button');j.className='iconbtn';j.textContent=r.public?'Join':'Enter';j.onclick=()=>{if(r.public)joinPublic(r.name);else enterPrivate(r.name);};row.appendChild(left);row.appendChild(j);list.appendChild(row);});}
 async function joinPublic(room){const name=(($('#i-name').value||localStorage.getItem('cp.name')||'friend').trim().slice(0,40))||'friend';$('#dirModal').classList.add('hide');ensureAudio();if(tabs.some(t=>t.room===room&&t.public)){const ex=tabs.find(t=>t.room===room&&t.public);switchTo(ex);showChat();return;}await openRoom(name,room,'PUBLIC::'+room,{public:true,adminKey:''});showChat();requestNotifSilent();}
 $('#browsePublic').onclick=()=>{$('#dirModal').classList.remove('hide');loadDir();};
+$('#browseMenuBtn').onclick=()=>{closeMenu();$('#dirModal').classList.remove('hide');loadDir();};
 $('#dirRefresh').onclick=loadDir;
 $('#dirClose').onclick=()=>$('#dirModal').classList.add('hide');
 function openAdmin(){if(!active){return;}if(!active.public){alert('Admin tools are for public rooms. This room is private — you control access with the passphrase.');return;}closeMenu();$('#admRoom').textContent=active.room;$('#adminModal').classList.remove('hide');if(active.adminKey){$('#admKey').value=active.adminKey;verifyAdmin();}else{$('#admGate').classList.remove('hide');$('#admPanel').classList.add('hide');$('#admKey').value='';$('#admKey').focus();}}
