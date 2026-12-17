@@ -133,6 +133,9 @@ async def ws_handler(request):
             # relay everything else blind to the other peers
             data["_t"] = int(time.time() * 1000)
             await _broadcast(room, data, exclude=ws)
+            if mtype in ("msg", "file"):
+                connected = {PEERS[w].get("did") for w in ROOMS.get(room, ()) if w in PEERS}
+                asyncio.create_task(_push_room(room, connected))
     finally:
         await _leave(ws)
     return ws
@@ -429,6 +432,127 @@ async def admin_action(request):
     return web.json_response({"ok": True})
 
 
+# -------------------- web push (notify when the app is closed) --------------------
+VAPID_PRIVATE_B64 = os.environ.get("VAPID_PRIVATE_B64", "")
+VAPID_SUBJECT = os.environ.get("VAPID_SUBJECT", "mailto:admin@darksidenet.app")
+SUBS_KEY = "push_subs.json"
+_subs_lock = asyncio.Lock()
+_subs_cache = {"t": 0.0, "data": {}}
+
+
+def _subs_read_raw():
+    cli = _s3()
+    if cli is not None:
+        try:
+            obj = cli.get_object(Bucket=S3_BUCKET, Key=SUBS_KEY)
+            return obj["Body"].read().decode("utf-8")
+        except Exception as e:
+            if "NoSuchKey" in str(e) or "404" in str(e) or "Not Found" in str(e):
+                return "{}"
+            raise
+    path = os.path.join(DATA_DIR, "push_subs.json")
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    return "{}"
+
+
+def _subs_write_raw(text):
+    cli = _s3()
+    if cli is not None:
+        cli.put_object(Bucket=S3_BUCKET, Key=SUBS_KEY,
+                       Body=text.encode("utf-8"), ContentType="application/json")
+        return
+    with open(os.path.join(DATA_DIR, "push_subs.json"), "w", encoding="utf-8") as f:
+        f.write(text)
+
+
+async def _subs_load(force=False):
+    now = time.time()
+    if not force and _subs_cache["t"] and (now - _subs_cache["t"]) < 10:
+        return _subs_cache["data"]
+    loop = asyncio.get_event_loop()
+    try:
+        text = await loop.run_in_executor(None, _subs_read_raw)
+    except Exception:
+        text = "{}"
+    _subs_cache["data"] = _reg_parse(text)
+    _subs_cache["t"] = now
+    return _subs_cache["data"]
+
+
+async def push_subscribe(request):
+    try:
+        data = await request.json()
+    except Exception:
+        return web.json_response({"ok": False}, status=400)
+    room = str(data.get("room", ""))[:64].strip()
+    did = str(data.get("did", ""))[:80]
+    sub = data.get("subscription")
+    if not did or not isinstance(sub, dict) or not sub.get("endpoint"):
+        return web.json_response({"ok": False, "error": "bad sub"}, status=400)
+    loop = asyncio.get_event_loop()
+    async with _subs_lock:
+        subs = _reg_parse(await loop.run_in_executor(None, _subs_read_raw))
+        ent = subs.get(did) or {"sub": sub, "rooms": []}
+        ent["sub"] = sub
+        rooms = ent.get("rooms") or []
+        if room and room not in rooms:
+            rooms.append(room)
+        ent["rooms"] = rooms[-50:]
+        ent["t"] = int(time.time() * 1000)
+        subs[did] = ent
+        await loop.run_in_executor(None, _subs_write_raw, json.dumps(subs))
+        _subs_cache["data"] = subs
+        _subs_cache["t"] = time.time()
+    return web.json_response({"ok": True})
+
+
+def _send_one_push(sub, payload):
+    """Blocking. Returns 'ok' | 'gone' | 'err'."""
+    if not VAPID_PRIVATE_B64:
+        return "err"
+    try:
+        import base64 as _b64
+        from pywebpush import webpush, WebPushException
+        pem = _b64.b64decode(VAPID_PRIVATE_B64).decode("utf-8")
+        try:
+            webpush(subscription_info=sub, data=payload, vapid_private_key=pem,
+                    vapid_claims={"sub": VAPID_SUBJECT}, timeout=10)
+            return "ok"
+        except WebPushException as e:
+            code = getattr(getattr(e, "response", None), "status_code", 0)
+            return "gone" if code in (404, 410) else "err"
+    except Exception:
+        return "err"
+
+
+async def _push_room(room, exclude_dids):
+    """Notify a room's subscribers who aren't currently connected."""
+    if not VAPID_PRIVATE_B64:
+        return
+    subs = await _subs_load()
+    targets = [(did, ent) for did, ent in subs.items()
+               if room in (ent.get("rooms") or []) and did not in exclude_dids]
+    if not targets:
+        return
+    payload = json.dumps({"title": "DaRkSiDeNeT", "body": "New message in " + room, "room": room})
+    loop = asyncio.get_event_loop()
+    gone = []
+    for did, ent in targets:
+        res = await loop.run_in_executor(None, _send_one_push, ent.get("sub"), payload)
+        if res == "gone":
+            gone.append(did)
+    if gone:
+        async with _subs_lock:
+            subs2 = _reg_parse(await loop.run_in_executor(None, _subs_read_raw))
+            for did in gone:
+                subs2.pop(did, None)
+            await loop.run_in_executor(None, _subs_write_raw, json.dumps(subs2))
+            _subs_cache["data"] = subs2
+            _subs_cache["t"] = time.time()
+
+
 _icon_png = None
 
 
@@ -481,6 +605,7 @@ def make_app():
     app.router.add_get("/rooms", rooms_list)
     app.router.add_post("/rooms", rooms_register)
     app.router.add_post("/admin", admin_action)
+    app.router.add_post("/push/subscribe", push_subscribe)
     app.router.add_get("/apple-touch-icon.png", apple_icon)
     app.router.add_get("/health", health)
     app.router.add_static("/", STATIC, show_index=False)

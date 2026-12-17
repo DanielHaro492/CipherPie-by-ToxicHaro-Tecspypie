@@ -1,6 +1,6 @@
 // DaRkSiDeNeT service worker — caches the app shell so it installs & opens offline.
 // It never caches messages (those are live over the socket and encrypted).
-const CACHE = 'cipherpie-v24';
+const CACHE = 'cipherpie-v25';
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg', '/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -23,4 +23,19 @@ self.addEventListener('fetch', e => {
       return r;
     }).catch(() => caches.match(e.request).then(r => r || caches.match('/')))
   );
+});
+
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data.json(); } catch (_) { d = { body: (e.data && e.data.text()) || 'New message' }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'DaRkSiDeNeT', {
+    body: d.body || 'New message', icon: '/icon.svg', badge: '/icon.svg', data: d, tag: d.room || 'msg'
+  }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(ws => {
+    for (const c of ws) { if ('focus' in c) return c.focus(); }
+    if (clients.openWindow) return clients.openWindow('/');
+  }));
 });

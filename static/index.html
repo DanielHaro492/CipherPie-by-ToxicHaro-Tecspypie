@@ -314,6 +314,9 @@ const te=new TextEncoder(), td=new TextDecoder();
 let tabs=[], active=null, feedOpen=false, addingMode=false, emojiTarget='#text', roomMode='private';
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function deviceId(){try{let d=localStorage.getItem('cp.did');if(!d){d='d'+Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('cp.did',d);}return d;}catch(e){return 'd0';}}
+const VAPID_PUBLIC='BGAS6pLUYHHQ6CIouvxCOefUlBc1nrou9pOFO8uynnkf2lcaZs7AfBWDpiJIZbJfNoYu1tt3kviWgsATKsswO3c';
+function urlB64ToU8(b){const pad='='.repeat((4-b.length%4)%4);const s=(b+pad).replace(/-/g,'+').replace(/_/g,'/');const raw=atob(s);const a=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)a[i]=raw.charCodeAt(i);return a;}
+async function pushSubscribe(room){try{if(!('serviceWorker'in navigator)||!('PushManager'in window))return;if(!('Notification'in window)||Notification.permission!=='granted')return;const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlB64ToU8(VAPID_PUBLIC)});await fetch('/push/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({room,did:deviceId(),subscription:sub.toJSON()})});}catch(e){}}
 function lastWipe(room){try{return +(localStorage.getItem('cp.wipe.'+room)||0);}catch(e){return 0;}}
 function wipeLocal(S,t){try{localStorage.removeItem('cp.hist.'+S.room);localStorage.setItem('cp.wipe.'+S.room,String(t||Date.now()));}catch(e){}if(S.msgsEl)S.msgsEl.innerHTML='';if(active===S){sysIn(S,'— chat wiped by admin —');if(feedOpen)fetchFeed();}}
 
@@ -400,6 +403,7 @@ async function openRoom(name,room,pass,opts){opts=opts||{};
   const key=await deriveKey(pass,room);const S=newSession(name,room,key);
   S.public=!!opts.public;S.adminKey=opts.adminKey||'';S.members=[];S.pass=pass;
   try{let _ah='';if(S.public&&opts.adminKey)_ah=await sha256hex('cpadmin|'+opts.adminKey);fetch('/rooms',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({room,public:S.public,adminHash:_ah})}).catch(()=>{});}catch(e){}
+  pushSubscribe(room);
   if(S.public){S.tabBtn.querySelector('.nm').textContent='🌐 '+room;}
   S.safety=await safetyCode(pass,room);
   let hist=pruneExpired(loadHist(room));saveHist(room,hist);
@@ -724,7 +728,7 @@ $('#notifBtn').onclick=async()=>{
   }
   try{const p=await Notification.requestPermission();
     $('#notifBtn').textContent=p==='granted'?'On':(p==='denied'?'Blocked':'Enable');
-    if(p==='granted'){try{new Notification('DaRkSiDeNeT',{body:'Notifications are on.',icon:'/icon.svg'});}catch(e){}}
+    if(p==='granted'){try{new Notification('DaRkSiDeNeT',{body:'Notifications are on.',icon:'/icon.svg'});}catch(e){}tabs.forEach(S=>pushSubscribe(S.room));}
     else if(p==='denied')alert("Notifications are blocked for this site. Turn them back on in your browser's settings for this page, then tap Enable again.");
   }catch(e){$('#notifBtn').textContent='Not supported';}
 };
