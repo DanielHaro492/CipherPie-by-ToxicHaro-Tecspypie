@@ -152,6 +152,8 @@ header{background:linear-gradient(180deg, color-mix(in srgb,var(--panel) 90%, #f
 .admrow .k{display:flex;gap:6px}
 .dirrow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
 .dirrow .mc{color:var(--dim);font-size:13px}
+#savedWrap{width:100%;max-width:360px;margin:4px auto 10px}
+.savedLabel{text-align:left;font-size:13px;color:var(--dim);font-weight:600;margin:2px 4px 4px}
 #vol::-moz-range-thumb{width:18px;height:18px;border:0;border-radius:50%;background:#fff;cursor:pointer}
 </style>
 <script>try{var _t=localStorage.getItem('cp.theme');if(_t)document.documentElement.setAttribute('data-theme',_t);}catch(e){}</script></head><body>
@@ -165,6 +167,7 @@ header{background:linear-gradient(180deg, color-mix(in srgb,var(--panel) 90%, #f
 <section id="setup" class="center hide">
   <div class="logo">🥧🔒</div><h1>DaRkSiDeNeT</h1>
   <p class="sub">Private, end-to-end encrypted chat, calls &amp; a shared feed. You and your friends pick the same room name and secret passphrase — nobody else (not even the server) can read it.</p>
+  <div id="savedWrap" class="hide"><div class="savedLabel">Your rooms</div><div id="savedRooms"></div></div>
   <div class="form">
     <label>Your name</label><input id="i-name" placeholder="e.g. V" autocomplete="off">
     <div class="seg" id="roomType">
@@ -180,7 +183,7 @@ header{background:linear-gradient(180deg, color-mix(in srgb,var(--panel) 90%, #f
       <div class="desc" style="margin:-4px 0 2px">Public rooms are listed for everyone and anyone can join. The admin key unlocks kick / ban / wipe — leave blank for none.</div>
     </div>
     <button class="go" id="connect">🔒  Enter room</button>
-    <button class="linkbtn" id="browsePublic">🌐 Browse public rooms</button>
+    <button class="linkbtn" id="browsePublic">🌐 Browse all rooms</button>
     <button class="linkbtn hide" id="setupCancel">Cancel</button>
   </div>
   <button class="iconbtn hide" id="installBtn" style="margin-top:4px">⬇ Install DaRkSiDeNeT as an app</button>
@@ -263,7 +266,7 @@ header{background:linear-gradient(180deg, color-mix(in srgb,var(--panel) 90%, #f
 </div></div>
 
 <div id="dirModal" class="modal hide"><div class="sheet">
-  <h3>🌐 Public rooms</h3>
+  <h3>🌐 All rooms</h3>
   <div id="dirList"><div class="desc">Loading…</div></div>
   <button class="linkbtn" id="dirRefresh" style="margin-top:8px">↻ Refresh</button>
   <button class="go" id="dirClose" style="width:100%;margin-top:8px">Close</button>
@@ -395,6 +398,7 @@ function closeTab(S){try{if(S.ws){S.ws.onclose=null;S.ws.close();}}catch(e){}
 async function openRoom(name,room,pass,opts){opts=opts||{};
   const key=await deriveKey(pass,room);const S=newSession(name,room,key);
   S.public=!!opts.public;S.adminKey=opts.adminKey||'';S.members=[];S.pass=pass;
+  try{let _ah='';if(S.public&&opts.adminKey)_ah=await sha256hex('cpadmin|'+opts.adminKey);fetch('/rooms',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({room,public:S.public,adminHash:_ah})}).catch(()=>{});}catch(e){}
   if(S.public){S.tabBtn.querySelector('.nm').textContent='🌐 '+room;}
   S.safety=await safetyCode(pass,room);
   let hist=pruneExpired(loadHist(room));saveHist(room,hist);
@@ -403,16 +407,22 @@ async function openRoom(name,room,pass,opts){opts=opts||{};
   tabs.push(S);openWS(S);switchTo(S);saveSessions();
 }
 function rememberOn(){try{return localStorage.getItem('cp.remember')!=='0';}catch(e){return true;}}
+function loadSaved(){try{const l=JSON.parse(localStorage.getItem('cp.sessions')||'[]');return Array.isArray(l)?l:[];}catch(e){return [];}}
 function saveSessions(){try{if(!rememberOn()){localStorage.removeItem('cp.sessions');return;}
-  localStorage.setItem('cp.sessions',JSON.stringify(tabs.map(S=>({room:S.room,name:S.name,public:!!S.public,pass:S.public?'':(S.pass||''),adminKey:S.adminKey||''}))));}catch(e){}}
-function restoreSessions(){let list=[];try{list=JSON.parse(localStorage.getItem('cp.sessions')||'[]');}catch(e){}
-  if(!Array.isArray(list)||!list.length)return false;
-  showChat();let n=0;
-  list.forEach(s=>{if(!s||!s.room)return;
-    if(s.public){openRoom(s.name||'friend',s.room,'PUBLIC::'+s.room,{public:true,adminKey:s.adminKey||''});n++;}
-    else if(s.pass){openRoom(s.name||'friend',s.room,s.pass,{public:false});n++;}});
-  return n>0;}
-function startApp(){ensureAudio();if(!(rememberOn()&&restoreSessions()))showSetup(false);}
+  localStorage.setItem('cp.sessions',JSON.stringify(tabs.map(S=>({room:S.room,name:S.name,public:!!S.public}))));}catch(e){}}
+function forgetSaved(room){try{localStorage.setItem('cp.sessions',JSON.stringify(loadSaved().filter(s=>s.room!==room)));}catch(e){}}
+function renderSavedRooms(){const wrap=$('#savedWrap'),box=$('#savedRooms');if(!wrap||!box)return;
+  const list=rememberOn()?loadSaved().filter(s=>s&&s.room&&!tabs.some(t=>t.room===s.room)):[];
+  if(!list.length){wrap.classList.add('hide');box.innerHTML='';return;}
+  wrap.classList.remove('hide');box.innerHTML='';
+  list.forEach(s=>{const row=document.createElement('div');row.className='dirrow';
+    const left=document.createElement('div');left.innerHTML='<div style="font-weight:600">'+(s.public?'🌐 ':'🔒 ')+esc(s.room)+'</div><div class="mc">'+(s.public?'public':'private')+'</div>';
+    const k=document.createElement('div');k.className='k';
+    const go=document.createElement('button');go.className='iconbtn';go.textContent=s.public?'Join':'Enter';go.onclick=()=>{if(s.public)joinPublic(s.room);else enterPrivate(s.room);};
+    const rm=document.createElement('button');rm.className='iconbtn';rm.textContent='✕';rm.title='Forget this room';rm.onclick=()=>{forgetSaved(s.room);renderSavedRooms();};
+    k.appendChild(go);k.appendChild(rm);row.appendChild(left);row.appendChild(k);box.appendChild(row);});}
+function enterPrivate(room){$('#dirModal').classList.add('hide');showSetup(false);setRoomMode('private');$('#i-room').value=room;$('#i-pass').value='';renderSavedRooms();$('#i-pass').focus();}
+function startApp(){ensureAudio();showSetup(false);renderSavedRooms();}
 function openWS(S){
   const proto=location.protocol==='https:'?'wss':'ws';
   S.ws=new WebSocket(proto+'://'+location.host+'/ws');
@@ -654,10 +664,11 @@ $('#connect').onclick=async()=>{const name=($('#i-name').value||'friend').trim()
     await openRoom(name,room,pass,{public:false});
   }
   showChat();requestNotifSilent();};
-(function(){const seg=$('#roomType');if(!seg)return;seg.querySelectorAll('.segbtn').forEach(b=>{b.onclick=()=>{roomMode=b.dataset.t;seg.querySelectorAll('.segbtn').forEach(x=>x.classList.toggle('on',x===b));$('#privFields').classList.toggle('hide',roomMode!=='private');$('#pubFields').classList.toggle('hide',roomMode!=='public');$('#connect').textContent=roomMode==='public'?'🌐  Enter public room':'🔒  Enter room';};});})();
+function setRoomMode(mode){roomMode=mode;const seg=$('#roomType');if(seg)seg.querySelectorAll('.segbtn').forEach(x=>x.classList.toggle('on',x.dataset.t===mode));$('#privFields').classList.toggle('hide',mode!=='private');$('#pubFields').classList.toggle('hide',mode!=='public');$('#connect').textContent=mode==='public'?'🌐  Enter public room':'🔒  Enter room';}
+(function(){const seg=$('#roomType');if(!seg)return;seg.querySelectorAll('.segbtn').forEach(b=>{b.onclick=()=>setRoomMode(b.dataset.t);});})();
 async function loadDir(){const list=$('#dirList');list.innerHTML='<div class="desc">Loading…</div>';let rooms=[];try{const r=await fetch('/rooms');rooms=(await r.json()).rooms||[];}catch(e){list.innerHTML='<div class="desc">Couldn\'t reach the server.</div>';return;}
-  if(!rooms.length){list.innerHTML='<div class="desc">No public rooms yet — make one with the Public toggle.</div>';return;}
-  list.innerHTML='';rooms.forEach(r=>{const row=document.createElement('div');row.className='dirrow';const left=document.createElement('div');left.innerHTML='<div style="font-weight:600">'+esc(r.name)+'</div><div class="mc">'+(r.members||0)+' online</div>';const j=document.createElement('button');j.className='iconbtn';j.textContent='Join';j.onclick=()=>joinPublic(r.name);row.appendChild(left);row.appendChild(j);list.appendChild(row);});}
+  if(!rooms.length){list.innerHTML='<div class="desc">No rooms yet.</div>';return;}
+  list.innerHTML='';rooms.forEach(r=>{const row=document.createElement('div');row.className='dirrow';const left=document.createElement('div');left.innerHTML='<div style="font-weight:600">'+(r.public?'🌐 ':'🔒 ')+esc(r.name)+'</div><div class="mc">'+(r.members||0)+' online · '+(r.public?'public':'private — passphrase needed')+'</div>';const j=document.createElement('button');j.className='iconbtn';j.textContent=r.public?'Join':'Enter';j.onclick=()=>{if(r.public)joinPublic(r.name);else enterPrivate(r.name);};row.appendChild(left);row.appendChild(j);list.appendChild(row);});}
 async function joinPublic(room){const name=(($('#i-name').value||localStorage.getItem('cp.name')||'friend').trim().slice(0,40))||'friend';$('#dirModal').classList.add('hide');ensureAudio();if(tabs.some(t=>t.room===room&&t.public)){const ex=tabs.find(t=>t.room===room&&t.public);switchTo(ex);showChat();return;}await openRoom(name,room,'PUBLIC::'+room,{public:true,adminKey:''});showChat();requestNotifSilent();}
 $('#browsePublic').onclick=()=>{$('#dirModal').classList.remove('hide');loadDir();};
 $('#dirRefresh').onclick=loadDir;

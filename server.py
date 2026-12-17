@@ -335,7 +335,8 @@ def _check_admin(meta, key):
 
 async def rooms_list(request):
     reg = await _reg_load()
-    out = [{"name": name, "members": len(ROOMS.get(name, ()))} for name in reg]
+    out = [{"name": name, "members": len(ROOMS.get(name, ())),
+            "public": bool(reg[name].get("public"))} for name in reg]
     out.sort(key=lambda r: (-r["members"], r["name"].lower()))
     return web.json_response({"rooms": out})
 
@@ -347,6 +348,7 @@ async def rooms_register(request):
         return web.json_response({"ok": False}, status=400)
     name = str(data.get("room", ""))[:64].strip()
     admin_hash = str(data.get("adminHash", ""))[:128]
+    is_public = bool(data.get("public"))
     if not name:
         return web.json_response({"ok": False, "error": "no room"}, status=400)
     loop = asyncio.get_event_loop()
@@ -354,10 +356,13 @@ async def rooms_register(request):
         reg = _reg_parse(await loop.run_in_executor(None, _reg_read_raw))
         meta = reg.get(name)
         if not meta:
-            reg[name] = {"created": int(time.time() * 1000), "adminHash": admin_hash,
-                         "bans": [], "wiped_at": 0}
-        elif admin_hash and not meta.get("adminHash"):
-            meta["adminHash"] = admin_hash
+            reg[name] = {"created": int(time.time() * 1000), "public": is_public,
+                         "adminHash": admin_hash, "bans": [], "wiped_at": 0}
+        else:
+            if admin_hash and not meta.get("adminHash"):
+                meta["adminHash"] = admin_hash
+            if is_public and not meta.get("public"):
+                meta["public"] = True
         await loop.run_in_executor(None, _reg_write_raw, json.dumps(reg))
         _reg_cache["data"] = reg
         _reg_cache["t"] = time.time()
