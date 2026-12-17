@@ -408,6 +408,9 @@ async def admin_action(request):
             meta["wiped_at"] = int(time.time() * 1000)
             wiped_at = meta["wiped_at"]
             mutated = True
+        elif action == "delete":
+            reg.pop(room, None)
+            mutated = True
         if mutated:
             await loop.run_in_executor(None, _reg_write_raw, json.dumps(reg))
             _reg_cache["data"] = reg
@@ -429,6 +432,18 @@ async def admin_action(request):
             except Exception:
                 pass
         await _broadcast(room, {"type": "wiped", "t": wiped_at})
+    elif action == "delete":
+        async with _feed_lock(room):
+            try:
+                await loop.run_in_executor(None, _write_raw, room, "")
+            except Exception:
+                pass
+        for w in list(ROOMS.get(room, ())):
+            try:
+                await w.send_json({"type": "kicked", "reason": "deleted"})
+                await w.close()
+            except Exception:
+                pass
     return web.json_response({"ok": True})
 
 

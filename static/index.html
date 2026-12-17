@@ -162,6 +162,9 @@ html[data-bubble="square"] .msg.me{border-bottom-right-radius:5px}
 html[data-bubble="square"] .msg.them{border-bottom-left-radius:5px}
 html[data-bubble="outline"] .msg.me{background:transparent;background-image:none;border:1.5px solid var(--accent);color:var(--ink)}
 html[data-bubble="outline"] .msg.them{background:transparent;border:1.5px solid var(--line)}
+.msg .bd{-webkit-user-select:text;user-select:text}
+.msg .bd a.lnk{color:var(--cyan);text-decoration:underline;word-break:break-all}
+.msg.me .bd a.lnk{color:#fff}
 #vol::-moz-range-thumb{width:18px;height:18px;border:0;border-radius:50%;background:#fff;cursor:pointer}
 </style>
 <script>try{var _t=localStorage.getItem('cp.theme');if(_t)document.documentElement.setAttribute('data-theme',_t);var _b=localStorage.getItem('cp.bubble');if(_b)document.documentElement.setAttribute('data-bubble',_b);}catch(e){}</script></head><body>
@@ -272,6 +275,7 @@ html[data-bubble="outline"] .msg.them{background:transparent;border:1.5px solid 
     <div class="desc" style="margin-bottom:4px">People in the room now:</div>
     <div id="admMembers"></div>
     <button class="go" id="admWipe" style="width:100%;margin-top:14px;background:var(--red);background-image:none">🧹 Wipe all chat (everyone)</button>
+    <button class="go" id="admDelete" style="width:100%;margin-top:8px;background:var(--red);background-image:none">🗑 Delete this room</button>
     <p class="desc" style="margin-top:6px">Wipe clears the feed for everyone and clears each person's chat next time they open the room. Ban blocks a device, but someone determined can clear their data and rejoin.</p>
   </div>
   <button class="linkbtn" id="admClose" style="margin-top:12px;width:100%">Close</button>
@@ -482,6 +486,7 @@ async function onWsMessage(S,ev){
 async function sendEncTo(S,type,inner){if(!S||!S.ws||S.ws.readyState!==1)return null;const env=await encObj(S.key,inner);env.type=type;S.ws.send(JSON.stringify(env));return env;}
 
 /* ---------- render chat ---------- */
+function linkifyInto(el,text){text=text||'';const re=/(https?:\/\/[^\s]+)/g;let last=0,m;while((m=re.exec(text))){if(m.index>last)el.appendChild(document.createTextNode(text.slice(last,m.index)));const a=document.createElement('a');a.href=m[0];a.textContent=m[0];a.target='_blank';a.rel='noopener noreferrer';a.className='lnk';el.appendChild(a);last=m.index+m[0].length;}if(last<text.length)el.appendChild(document.createTextNode(text.slice(last)));}
 function renderMsg(S,inner,mine,t){
   const d=document.createElement('div');d.className='msg '+(mine?'me':'them');
   let html=(mine?'':'<div class="who"></div>')+'<div class="bd"></div><div class="meta"><span class="tm"></span>'+(mine?'<span class="tick">✓</span>':'')+'</div>';
@@ -491,7 +496,7 @@ function renderMsg(S,inner,mine,t){
   if(inner.k==='file'){
     if((inner.mime||'').startsWith('image/')){const img=document.createElement('img');img.src='data:'+inner.mime+';base64,'+inner.data;img.onclick=()=>window.open(img.src,'_blank');bd.appendChild(img);}
     else{const a=document.createElement('a');a.className='file';a.href='data:'+(inner.mime||'application/octet-stream')+';base64,'+inner.data;a.download=inner.fname||'file';a.textContent='📄 '+(inner.fname||'file');bd.appendChild(a);}
-  }else bd.textContent=inner.text||'';
+  }else linkifyInto(bd,inner.text||'');
   d.querySelector('.tm').textContent=new Date(t||Date.now()).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
   S.msgsEl.appendChild(d);S.msgsEl.scrollTop=S.msgsEl.scrollHeight;
   if(mine&&inner.id)S.sentEls[inner.id]=d;
@@ -707,6 +712,7 @@ $('#adminBtn').onclick=openAdmin;
 $('#admEnter').onclick=verifyAdmin;
 $('#admClose').onclick=()=>$('#adminModal').classList.add('hide');
 $('#admWipe').onclick=async()=>{if(!active||!active.adminKey)return;if(!confirm('Wipe ALL chat in "'+active.room+'" for everyone? This clears the feed and clears each person\'s chat. It can\'t be undone.'))return;await adminDo('wipe','');alert('Wiped.');};
+$('#admDelete').onclick=async()=>{if(!active||!active.adminKey)return;if(!confirm('Delete "'+active.room+'" for everyone? It\'s removed from the rooms list, its feed is cleared, and anyone in it is kicked out. It can\'t be undone.'))return;const S=active;let ok=false;try{const r=await fetch('/admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({room:S.room,action:'delete',adminKey:S.adminKey})});ok=(await r.json()).ok;}catch(e){}if(!ok){alert('Delete failed.');return;}$('#adminModal').classList.add('hide');forgetSaved(S.room);alert('Room deleted.');closeTab(S);};
 $('#setupCancel').onclick=()=>{$('#setup').classList.add('hide');showChat();};
 $('#addTab').onclick=()=>showSetup(true);
 $('#send').onclick=sendText;
