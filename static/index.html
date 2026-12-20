@@ -71,9 +71,15 @@ header .st{font-size:12px;color:var(--dim)}
 .banner{padding:8px 14px;text-align:center;font-size:12px}
 .banner.warn{background:#3a0b0b;color:var(--amber)}
 /* emoji */
-#emojibar{display:flex;flex-wrap:wrap;gap:2px;padding:8px 10px;background:var(--panel);border-top:1px solid var(--line);max-height:170px;overflow-y:auto}
-#emojibar button{background:none;border:0;font-size:22px;cursor:pointer;padding:4px;border-radius:8px}
-#emojibar button:hover{background:var(--line)}
+#emojibar{background:var(--panel);border-top:1px solid var(--line)}
+#emojiCats{display:flex;gap:2px;overflow-x:auto;padding:6px 8px 0;scrollbar-width:thin}
+#emojiCats button{background:none;border:0;font-size:20px;cursor:pointer;padding:4px 7px;border-radius:8px;opacity:.55;flex:0 0 auto;line-height:1}
+#emojiCats button.on{opacity:1;background:var(--line)}
+#emojiCats button:hover{opacity:1}
+#emojiGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(36px,1fr));gap:2px;padding:6px 8px 10px;max-height:210px;overflow-y:auto}
+#emojiGrid button{background:none;border:0;font-size:24px;cursor:pointer;padding:3px;border-radius:8px;line-height:1.15}
+#emojiGrid button:hover{background:var(--line)}
+#emojiGrid .emptynote{grid-column:1/-1;color:var(--dim);font-size:13px;padding:14px;text-align:center}
 /* feed */
 #feedview{flex:1;display:flex;flex-direction:column;min-height:0}
 #feedlist{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:12px}
@@ -233,7 +239,10 @@ html[data-bubble="outline"] .msg.them{background:transparent;border:1.5px solid 
 </div>
 
 <!-- chat input -->
-<div id="emojibar" class="hide"></div>
+<div id="emojibar" class="hide">
+  <div id="emojiCats"></div>
+  <div id="emojiGrid"></div>
+</div>
 <div id="bar" class="bar hide">
   <input id="fileInput" type="file" class="hide" accept="image/*,video/*,audio/*,.pdf,.txt,.zip,.doc,.docx">
   <button class="circbtn plainbtn" id="attach" title="Send a photo or file">📎</button>
@@ -381,10 +390,29 @@ function stopRing(){ringing=false;if(ringTimer){clearTimeout(ringTimer);ringTime
 function previewRing(){ensureAudio();if(!audioCtx)return;stopRing();ringing=true;playCycle(RINGTONES[ringChoice]||RINGTONES.classic);setTimeout(()=>{ringing=false;ringActive.forEach(o=>{try{o.stop();}catch(e){}});ringActive=[];},1600);}
 
 /* ---------- emoji ---------- */
-const EMOJIS="😀 😁 😂 🤣 😊 😍 😘 😎 🤩 🥳 😇 🙂 😉 😌 😋 🤗 🤔 🤨 😐 😴 😅 😭 😢 😤 😠 😡 🥺 😳 😱 🤯 🤐 🤫 🙄 😬 🤥 😷 🤒 🤕 🤧 🥶 🥵 👍 👎 👌 ✌️ 🤞 🤟 🤘 👏 🙌 🙏 💪 🫶 👋 🤙 💯 🔥 ✨ 🎉 ❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💔 ❤️‍🔥 💕 💞 ⭐ 🌟 💫 ☀️ 🌈 ⚡ 💥 🎮 🎧 🎵 📷 📸 🍕 🍔 🍟 🌮 🍦 🍺 🍻 ☕ ⚽ 🏀 🎯 🚗 ✈️ 🏠 💻 📱 🔒 🔑 👀 💤 ✅ ❌ ❓ ❗".split(" ");
-function buildEmoji(){const bar=$('#emojibar');bar.innerHTML='';EMOJIS.forEach(e=>{const b=document.createElement('button');b.textContent=e;b.onclick=()=>insertEmoji(e);bar.appendChild(b);});}
-function toggleEmoji(target){emojiTarget=target;const bar=$('#emojibar');bar.classList.toggle('hide');}
-function insertEmoji(e){const el=$(emojiTarget);if(!el)return;el.value+=e;el.focus();if(el.id==='text')autosize();}
+const EMOJI_CATS=[
+  {icon:"🕘",name:"Recent",recent:true},
+  {icon:"😀",name:"Smileys",list:"😀 😃 😄 😁 😆 😅 🤣 😂 🙂 🙃 😉 😊 😇 🥰 😍 🤩 😘 😗 😚 😙 🥲 😋 😛 😜 🤪 😝 🤑 🤗 🤭 🫢 🫣 🤫 🤔 🫡 🤐 🤨 😐 😑 😶 🫥 😏 😒 🙄 😬 😮‍💨 🤥 😌 😔 😪 🤤 😴 😷 🤒 🤕 🤢 🤮 🤧 🥵 🥶 🥴 😵 😵‍💫 🤯 🤠 🥳 🥸 😎 🤓 🧐 😕 🫤 😟 🙁 ☹️ 😮 😯 😲 😳 🥺 🥹 😦 😧 😨 😰 😥 😢 😭 😱 😖 😣 😞 😓 😩 😫 🥱 😤 😡 😠 🤬 😈 👿 💀 ☠️ 💩 🤡 👹 👺 👻 👽 👾 🤖 😺 😸 😹 😻 😼 😽 🙀 😿 😾"},
+  {icon:"👍",name:"Gestures",list:"👋 🤚 🖐️ ✋ 🖖 🫱 🫲 🫳 🫴 👌 🤌 🤏 ✌️ 🤞 🫰 🤟 🤘 🤙 👈 👉 👆 👇 ☝️ 👍 👎 ✊ 👊 🤛 🤜 👏 🙌 🫶 👐 🤲 🤝 🙏 ✍️ 💅 🤳 💪 🦾 🦵 🦶 👂 👃 🧠 🫀 🫁 🦷 🦴 👀 👁️ 👅 👄 🫦 👶 🧒 👦 👧 🧑 👨 👩 🧓 👴 👵 🙍 🙎 🙅 🙆 💁 🙋 🙇 🤦 🤷 🧑‍💻 👮 🕵️ 💂 👷 🤴 👸 👳 👲 🧕 🤰 👼 🎅 🤶 🦸 🦹 🧙 🧚 🧛 🧜 🧝 🧞 🧟 💆 💇 🚶 🏃 💃 🕺 👯"},
+  {icon:"❤️",name:"Hearts",list:"❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💔 ❤️‍🔥 ❤️‍🩹 💕 💞 💓 💗 💖 💘 💝 💟 ♥️ 💌 💋 👩‍❤️‍👨 💏 💑 🫶 😍 🥰 😘"},
+  {icon:"🐶",name:"Animals",list:"🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼 🐻‍❄️ 🐨 🐯 🦁 🐮 🐷 🐽 🐸 🐵 🙈 🙉 🙊 🐒 🐔 🐧 🐦 🐤 🐣 🐥 🦆 🦅 🦉 🦇 🐺 🐗 🐴 🦄 🐝 🪱 🐛 🦋 🐌 🐞 🐜 🪰 🪲 🦟 🦗 🕷️ 🕸️ 🦂 🐢 🐍 🦎 🦖 🦕 🐙 🦑 🦐 🦞 🦀 🐡 🐠 🐟 🐬 🐳 🐋 🦈 🐊 🐅 🐆 🦓 🦍 🦧 🐘 🦛 🦏 🐪 🐫 🦒 🦘 🐃 🐂 🐄 🐎 🐖 🐏 🐑 🐐 🦌 🐕 🐩 🦮 🐈 🐓 🦃 🦚 🦜 🦢 🕊️ 🐇 🦝 🦨 🦡 🦦 🦥 🐁 🐀 🐿️ 🦔 🐉 🐲 🌵 🎄 🌲 🌳 🌴 🪵 🌱 🌿 ☘️ 🍀 🎍 🪴 🍃 🍂 🍁 🍄 🐚 🪨 🌾 💐 🌷 🌹 🥀 🌺 🌸 🌼 🌻"},
+  {icon:"🍕",name:"Food",list:"🍏 🍎 🍐 🍊 🍋 🍌 🍉 🍇 🍓 🫐 🍈 🍒 🍑 🥭 🍍 🥥 🥝 🍅 🍆 🥑 🥦 🥬 🥒 🌶️ 🫑 🌽 🥕 🫒 🧄 🧅 🥔 🍠 🥐 🥯 🍞 🥖 🥨 🧀 🥚 🍳 🧈 🥞 🧇 🥓 🥩 🍗 🍖 🌭 🍔 🍟 🍕 🫓 🥪 🥙 🧆 🌮 🌯 🫔 🥗 🥘 🫕 🥫 🍝 🍜 🍲 🍛 🍣 🍱 🥟 🦪 🍤 🍙 🍚 🍘 🍥 🥠 🥮 🍢 🍡 🍧 🍨 🍦 🥧 🧁 🍰 🎂 🍮 🍭 🍬 🍫 🍿 🍩 🍪 🌰 🥜 🍯 🥛 🍼 ☕ 🫖 🍵 🧃 🥤 🧋 🍶 🍺 🍻 🥂 🍷 🥃 🍸 🍹 🧉 🍾"},
+  {icon:"⚽",name:"Activity",list:"⚽ 🏀 🏈 ⚾ 🥎 🎾 🏐 🏉 🥏 🎱 🪀 🏓 🏸 🏒 🏑 🥍 🏏 🪃 🥅 ⛳ 🪁 🏹 🎣 🤿 🥊 🥋 🎽 🛹 🛼 🛷 ⛸️ 🥌 🎿 ⛷️ 🏂 🪂 🏋️ 🤼 🤸 ⛹️ 🤺 🤾 🏌️ 🏇 🧘 🏄 🏊 🤽 🚣 🧗 🚵 🚴 🏆 🥇 🥈 🥉 🏅 🎖️ 🏵️ 🎗️ 🎫 🎟️ 🎪 🤹 🎭 🩰 🎨 🎬 🎤 🎧 🎼 🎹 🥁 🪘 🎷 🎺 🪗 🎸 🪕 🎻 🎲 ♟️ 🎯 🎳 🎮 🎰 🧩"},
+  {icon:"✈️",name:"Travel",list:"🚗 🚕 🚙 🚌 🚎 🏎️ 🚓 🚑 🚒 🚐 🛻 🚚 🚛 🚜 🛴 🚲 🛵 🏍️ 🛺 🚨 🚔 🚍 🚘 🚖 🚡 🚠 🚟 🚃 🚋 🚞 🚝 🚄 🚅 🚈 🚂 🚆 🚇 🚊 🚉 ✈️ 🛫 🛬 🛩️ 💺 🛰️ 🚀 🛸 🚁 🛶 ⛵ 🚤 🛥️ 🛳️ ⛴️ 🚢 ⚓ ⛽ 🚧 🚦 🚥 🗺️ 🗿 🗽 🗼 🏰 🏯 🏟️ 🎡 🎢 🎠 ⛲ ⛱️ 🏖️ 🏝️ 🏜️ 🌋 ⛰️ 🏔️ 🗻 🏕️ ⛺ 🏠 🏡 🏘️ 🏗️ 🏭 🏢 🏬 🏣 🏥 🏦 🏨 🏪 🏫 💒 🏛️ ⛪ 🕌 🕍 🛕 🕋 ⛩️ 🌁 🌃 🏙️ 🌄 🌅 🌆 🌇 🌉 🎑"},
+  {icon:"💡",name:"Objects",list:"⌚ 📱 📲 💻 ⌨️ 🖥️ 🖨️ 🖱️ 🕹️ 💽 💾 💿 📀 📼 📷 📸 📹 🎥 📽️ 🎞️ 📞 ☎️ 📟 📠 📺 📻 🎙️ 🎛️ 🧭 ⏱️ ⏲️ ⏰ 🕰️ ⌛ ⏳ 📡 🔋 🔌 💡 🔦 🕯️ 🪔 🧯 🛢️ 💸 💵 💴 💶 💷 🪙 💰 💳 🧾 💎 ⚖️ 🪜 🧰 🔧 🔨 ⚒️ 🛠️ ⛏️ 🪚 🔩 ⚙️ 🧱 ⛓️ 🧲 🔫 💣 🧨 🪓 🔪 🗡️ ⚔️ 🛡️ 🚬 ⚰️ ⚱️ 🏺 🔮 📿 🧿 💈 ⚗️ 🔭 🔬 🕳️ 🩹 🩺 💊 💉 🩸 🧬 🦠 🧫 🧪 🌡️ 🧹 🧺 🧻 🚽 🚿 🛁 🧼 🪥 🪒 🧽 🪣 🧴 🛎️ 🔑 🗝️ 🚪 🪑 🛋️ 🛏️ 🧸 🖼️ 🪞 🪟 🛍️ 🛒 🎁 🎈 🎏 🎀 🪄 🎊 🎉 🏮 🎐 🧧 ✉️ 📩 📨 📧 💌 📥 📤 📦 🏷️ 📜 📄 📑 📊 📈 📉 🗓️ 📆 📅 🗑️ 📋 📁 📂 🗂️ 🗞️ 📰 📓 📔 📒 📕 📗 📘 📙 📚 📖 🔖 🧷 🔗 📎 📐 📏 🧮 📌 📍 ✂️ 🖊️ 🖋️ ✒️ 🖌️ 🖍️ 📝 ✏️ 🔍 🔎 🔏 🔐 🔒 🔓"},
+  {icon:"🔣",name:"Symbols",list:"❤️ 💯 💢 💥 💫 💦 💨 🕳️ 💬 🗨️ 🗯️ 💭 💤 🔥 ⭐ 🌟 ✨ ⚡ ☄️ 🌈 ☀️ 🌤️ ⛅ 🌥️ ☁️ 🌦️ 🌧️ ⛈️ 🌩️ 🌨️ ❄️ ☃️ ⛄ 🌬️ 🌪️ 🌫️ 🌊 💧 ✅ ❌ ❎ ✔️ ☑️ ❓ ❔ ❗ ❕ ‼️ ⁉️ ⚠️ 🚸 🔱 ⚜️ 🔰 ♻️ ✴️ 🆚 💮 ㊙️ ㊗️ 🈴 🈵 🅰️ 🅱️ 🆎 🆑 🅾️ 🆘 🆔 ✳️ 🆖 🆗 🆙 🆒 🆕 🆓 0️⃣ 1️⃣ 2️⃣ 3️⃣ 4️⃣ 5️⃣ 6️⃣ 7️⃣ 8️⃣ 9️⃣ 🔟 🔢 #️⃣ *️⃣ ▶️ ⏸️ ⏯️ ⏹️ ⏺️ ⏭️ ⏮️ ⏩ ⏪ 🔀 🔁 🔂 ◀️ 🔼 🔽 ⏫ ⏬ ➡️ ⬅️ ⬆️ ⬇️ ↗️ ↘️ ↙️ ↖️ ↕️ ↔️ ↩️ ↪️ 🔃 🔄 🔙 🔚 🔛 🔜 🔝 ➕ ➖ ➗ ✖️ 🟰 ♾️ 💲 💱 ™️ ©️ ®️ 〰️ ➰ ➿ 🔘 🔴 🟠 🟡 🟢 🔵 🟣 🟤 ⚫ ⚪ 🟥 🟧 🟨 🟩 🟦 🟪 🟫 ⬛ ⬜ 🔶 🔷 🔸 🔹 🔺 🔻 💠 🔲 🔳"},
+  {icon:"🚩",name:"Flags",list:"🏁 🚩 🎌 🏴 🏳️ 🏳️‍🌈 🏳️‍⚧️ 🏴‍☠️ 🇬🇧 🏴󠁧󠁢󠁥󠁮󠁧󠁿 🏴󠁧󠁢󠁳󠁣󠁴󠁿 🏴󠁧󠁢󠁷󠁬󠁳󠁿 🇺🇸 🇮🇪 🇨🇦 🇦🇺 🇳🇿 🇫🇷 🇩🇪 🇪🇸 🇮🇹 🇵🇹 🇳🇱 🇧🇪 🇨🇭 🇸🇪 🇳🇴 🇩🇰 🇫🇮 🇵🇱 🇺🇦 🇷🇺 🇯🇵 🇰🇷 🇨🇳 🇮🇳 🇧🇷 🇲🇽 🇿🇦"}
+];
+const EMOJI_RECENT_KEY='cp.emojiRecent';
+let emojiCatIdx=1;
+function emojiRecent(){try{return JSON.parse(localStorage.getItem(EMOJI_RECENT_KEY)||'[]');}catch{return[];}}
+function emojiPushRecent(e){try{let r=emojiRecent().filter(x=>x!==e);r.unshift(e);localStorage.setItem(EMOJI_RECENT_KEY,JSON.stringify(r.slice(0,40)));}catch{}}
+function emojiListFor(c){return c.recent?emojiRecent():c.list.split(' ');}
+function buildEmoji(){const cats=$('#emojiCats');cats.innerHTML='';EMOJI_CATS.forEach((c,i)=>{const b=document.createElement('button');b.textContent=c.icon;b.title=c.name;b.onclick=()=>setEmojiCat(i);cats.appendChild(b);});setEmojiCat(emojiRecent().length?0:1);}
+function renderEmojiGrid(arr){const g=$('#emojiGrid');g.innerHTML='';const seen=new Set();let n=0;arr.forEach(e=>{if(!e||seen.has(e))return;seen.add(e);const b=document.createElement('button');b.textContent=e;b.onclick=()=>insertEmoji(e);g.appendChild(b);n++;});if(!n){const d=document.createElement('div');d.className='emptynote';d.textContent='No emoji here yet — pick some and they’ll show up.';g.appendChild(d);}g.scrollTop=0;}
+function setEmojiCat(i){emojiCatIdx=i;[...$('#emojiCats').children].forEach((b,j)=>b.classList.toggle('on',j===i));renderEmojiGrid(emojiListFor(EMOJI_CATS[i]));}
+function toggleEmoji(target){emojiTarget=target;const bar=$('#emojibar');const show=bar.classList.contains('hide');bar.classList.toggle('hide');if(show)setEmojiCat(emojiCatIdx);}
+function insertEmoji(e){const el=$(emojiTarget);if(!el)return;el.value+=e;el.focus();if(el.id==='text')autosize();emojiPushRecent(e);}
 
 /* ---------- sessions / tabs ---------- */
 function newSession(name,room,key){
